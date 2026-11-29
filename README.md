@@ -52,9 +52,13 @@ git add gradlew gradlew.bat gradle/wrapper/
 
 ---
 
-## تنظیم GitHub Secrets برای نسخه Release امضاشده
+## تنظیم CI و GitHub Secrets برای ساخت خودکار Debug و Release
 
-گردش‌کار `.github/workflows/release.yml` با اجرای دستی (`workflow_dispatch`) یا تگ نسخه (`v*`) فایل‌های امضاشده `.apk` و `.aab` را تولید می‌کند. **هرگز فایل keystore را در مخزن commit نکنید** و همیشه برای آپدیت‌های بعدی از همان کلید اولیه استفاده کنید.
+### ساخت Debug در GitHub Actions
+فایل `debug.keystore` در مخزن gitignore شده است؛ به همین دلیل گردش‌کار `.github/workflows/ci.yml` پیش از اجرای `./gradlew test assembleDebug` به‌صورت خودکار یک `debug.keystore` موقت با `keytool` می‌سازد تا ساخت بیلد دیباگ روی CI بدون خطا انجام شود.
+
+### تنظیم GitHub Secrets برای نسخه Release امضاشده
+گردش‌کار `.github/workflows/release.yml` با اجرای دستی (`workflow_dispatch`) یا تگ نسخه (`v*`) فایل‌های امضاشده `.apk` و `.aab` را تولید می‌کند (و نیازی به `debug.keystore` ندارد). **هرگز فایل keystore را در مخزن commit نکنید** و همیشه برای آپدیت‌های بعدی از همان کلید اولیه استفاده کنید.
 
 1. ساخت کلید امضا (یک‌بار برای همیشه):
 ```bash
@@ -67,7 +71,7 @@ base64 -w 0 unimate-release.jks
 3. ثبت چهار Secret زیر در **GitHub Repository -> Settings -> Secrets and variables -> Actions**:
 - `KEYSTORE_BASE64`
 - `KEYSTORE_PASSWORD`
-- `KEY_ALIAS` (مثلاً `upload`)
+- `KEY_ALIAS` (**حتماً باید دقیقاً برابر `upload` باشد**، چون در `app/build.gradle.kts` این نام به‌صورت ثابت تنظیم شده است)
 - `KEY_PASSWORD`
 
 ---
