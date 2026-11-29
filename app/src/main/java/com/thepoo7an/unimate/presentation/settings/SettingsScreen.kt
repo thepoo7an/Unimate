@@ -1,0 +1,630 @@
+package com.thepoo7an.unimate.presentation.settings
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.thepoo7an.unimate.R
+import com.thepoo7an.unimate.domain.model.AppLanguage
+import com.thepoo7an.unimate.domain.model.BackupError
+import com.thepoo7an.unimate.domain.model.CalendarType
+import com.thepoo7an.unimate.domain.model.RepeatedCoursePolicy
+import com.thepoo7an.unimate.domain.model.ThemeMode
+import com.thepoo7an.unimate.domain.usecase.GradingRuleValidationError
+import com.thepoo7an.unimate.presentation.navigation.AppShellUiState
+import com.thepoo7an.unimate.presentation.util.PersianDigits
+import java.time.LocalDate
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SettingsScreen(
+    shellState: AppShellUiState.Ready,
+    onSelectLanguage: (AppLanguage) -> Unit,
+    onSelectCalendarType: (CalendarType) -> Unit,
+    onSelectThemeMode: (ThemeMode) -> Unit,
+    modifier: Modifier = Modifier,
+    settingsViewModel: SettingsViewModel = hiltViewModel()
+) {
+    val rulesState by settingsViewModel.rulesState.collectAsStateWithLifecycle()
+    val backupState by settingsViewModel.backupState.collectAsStateWithLifecycle()
+
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            settingsViewModel.exportBackupToUri(uri.toString())
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            settingsViewModel.inspectBackupFromUri(uri.toString())
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        OutlinedCard(
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.outlinedCardColors(
+                containerColor = MaterialTheme.colorScheme.surface
+            ),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+            modifier = Modifier
+                .widthIn(max = 720.dp)
+                .fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_section_appearance),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                Text(
+                    text = stringResource(R.string.settings_language_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = shellState.language == AppLanguage.PERSIAN,
+                        onClick = { onSelectLanguage(AppLanguage.PERSIAN) },
+                        label = { Text(stringResource(R.string.settings_language_fa)) },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("settings_lang_fa")
+                    )
+                    FilterChip(
+                        selected = shellState.language == AppLanguage.ENGLISH,
+                        onClick = { onSelectLanguage(AppLanguage.ENGLISH) },
+                        label = { Text(stringResource(R.string.settings_language_en)) },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("settings_lang_en")
+                    )
+                }
+
+                Text(
+                    text = stringResource(R.string.settings_calendar_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = shellState.calendarType == CalendarType.JALALI,
+                        onClick = { onSelectCalendarType(CalendarType.JALALI) },
+                        label = { Text(stringResource(R.string.settings_calendar_jalali)) },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("settings_calendar_jalali")
+                    )
+                    FilterChip(
+                        selected = shellState.calendarType == CalendarType.GREGORIAN,
+                        onClick = { onSelectCalendarType(CalendarType.GREGORIAN) },
+                        label = { Text(stringResource(R.string.settings_calendar_gregorian)) },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("settings_calendar_gregorian")
+                    )
+                }
+
+                Text(
+                    text = stringResource(R.string.settings_theme_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = shellState.themeMode == ThemeMode.SYSTEM,
+                        onClick = { onSelectThemeMode(ThemeMode.SYSTEM) },
+                        label = { Text(stringResource(R.string.settings_theme_system)) },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("settings_theme_system")
+                    )
+                    FilterChip(
+                        selected = shellState.themeMode == ThemeMode.DARK,
+                        onClick = { onSelectThemeMode(ThemeMode.DARK) },
+                        label = { Text(stringResource(R.string.settings_theme_dark)) },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("settings_theme_dark")
+                    )
+                    FilterChip(
+                        selected = shellState.themeMode == ThemeMode.LIGHT,
+                        onClick = { onSelectThemeMode(ThemeMode.LIGHT) },
+                        label = { Text(stringResource(R.string.settings_theme_light)) },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("settings_theme_light")
+                    )
+                }
+            }
+        }
+
+        Card(
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer
+            ),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+            modifier = Modifier
+                .widthIn(max = 720.dp)
+                .fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Tune,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_section_rules),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                Text(
+                    text = stringResource(R.string.settings_rules_subtitle),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = rulesState.passingGradeInput,
+                        onValueChange = settingsViewModel::onPassingGradeChanged,
+                        label = { Text(stringResource(R.string.settings_rule_passing_label)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        isError = rulesState.validationError == GradingRuleValidationError.INVALID_PASSING_GRADE,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("settings_rule_passing_input")
+                    )
+                    OutlinedTextField(
+                        value = rulesState.maxGradeInput,
+                        onValueChange = settingsViewModel::onMaxGradeChanged,
+                        label = { Text(stringResource(R.string.settings_rule_max_label)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        isError = rulesState.validationError == GradingRuleValidationError.INVALID_MAX_GRADE,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("settings_rule_max_input")
+                    )
+                }
+
+                OutlinedTextField(
+                    value = rulesState.probationThresholdInput,
+                    onValueChange = settingsViewModel::onProbationThresholdChanged,
+                    label = { Text(stringResource(R.string.settings_rule_probation_label)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    isError = rulesState.validationError == GradingRuleValidationError.INVALID_PROBATION_THRESHOLD,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("settings_rule_probation_input")
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedTextField(
+                        value = rulesState.maxAbsencesInput,
+                        onValueChange = settingsViewModel::onMaxAbsencesChanged,
+                        label = { Text(stringResource(R.string.settings_rule_max_absences_label)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        isError = rulesState.validationError == GradingRuleValidationError.INVALID_MAX_ABSENCES,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("settings_rule_absences_input")
+                    )
+                    OutlinedTextField(
+                        value = rulesState.totalSessionsInput,
+                        onValueChange = settingsViewModel::onTotalSessionsChanged,
+                        label = { Text(stringResource(R.string.settings_rule_total_sessions_label)) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        isError = rulesState.validationError == GradingRuleValidationError.INVALID_TOTAL_SESSIONS,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("settings_rule_sessions_input")
+                    )
+                }
+
+                Text(
+                    text = stringResource(R.string.settings_rule_repeated_policy_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = rulesState.repeatedCoursePolicy == RepeatedCoursePolicy.LATEST,
+                        onClick = { settingsViewModel.onRepeatedPolicyChanged(RepeatedCoursePolicy.LATEST) },
+                        label = { Text(stringResource(R.string.settings_rule_repeated_latest)) },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("settings_policy_latest")
+                    )
+                    FilterChip(
+                        selected = rulesState.repeatedCoursePolicy == RepeatedCoursePolicy.BEST,
+                        onClick = { settingsViewModel.onRepeatedPolicyChanged(RepeatedCoursePolicy.BEST) },
+                        label = { Text(stringResource(R.string.settings_rule_repeated_best)) },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("settings_policy_best")
+                    )
+                }
+
+                rulesState.validationError?.let { error ->
+                    val errorRes = when (error) {
+                        GradingRuleValidationError.INVALID_MAX_GRADE -> R.string.settings_rules_error_max
+                        GradingRuleValidationError.INVALID_PASSING_GRADE -> R.string.settings_rules_error_passing
+                        GradingRuleValidationError.INVALID_PROBATION_THRESHOLD -> R.string.settings_rules_error_probation
+                        GradingRuleValidationError.INVALID_TOTAL_SESSIONS -> R.string.settings_rules_error_sessions
+                        GradingRuleValidationError.INVALID_MAX_ABSENCES -> R.string.settings_rules_error_absences
+                    }
+                    Text(
+                        text = stringResource(errorRes),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.testTag("settings_rules_error")
+                    )
+                }
+
+                rulesState.feedback?.let { feedback ->
+                    val feedbackRes = when (feedback) {
+                        RulesFeedbackType.SAVED -> R.string.settings_rules_saved
+                        RulesFeedbackType.RESET -> R.string.settings_rules_reset_done
+                    }
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_rules_feedback")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CheckCircle,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = stringResource(feedbackRes),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = settingsViewModel::saveGradingRules,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("settings_rules_save_button")
+                    ) {
+                        Text(text = stringResource(R.string.action_save))
+                    }
+                    OutlinedButton(
+                        onClick = settingsViewModel::resetToDefaults,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("settings_rules_reset_button")
+                    ) {
+                        Text(text = stringResource(R.string.action_reset_defaults))
+                    }
+                }
+            }
+        }
+
+        Card(
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface
+            ),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+            modifier = Modifier
+                .widthIn(max = 720.dp)
+                .fillMaxWidth()
+                .testTag("settings_backup_card")
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Backup,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_section_backup),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                Text(
+                    text = stringResource(R.string.settings_backup_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                backupState.feedback?.let { feedback ->
+                    BackupFeedbackBanner(
+                        feedback = feedback,
+                        language = shellState.language
+                    )
+                }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            exportBackupLauncher.launch("unimate-backup-${LocalDate.now()}.json")
+                        },
+                        enabled = !backupState.isBusy,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("settings_export_backup_button")
+                    ) {
+                        if (backupState.isBusy) {
+                            CircularProgressIndicator(
+                                strokeWidth = 2.dp,
+                                modifier = Modifier
+                                    .padding(end = 8.dp)
+                                    .size(16.dp)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Outlined.Download,
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 6.dp)
+                            )
+                        }
+                        Text(text = stringResource(R.string.settings_backup_export_button))
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            importBackupLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                        },
+                        enabled = !backupState.isBusy,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("settings_import_backup_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.UploadFile,
+                            contentDescription = null,
+                            modifier = Modifier.padding(end = 6.dp)
+                        )
+                        Text(text = stringResource(R.string.settings_backup_import_button))
+                    }
+                }
+            }
+        }
+    }
+
+    backupState.pendingImport?.let { pending ->
+        val summary = pending.summary
+        AlertDialog(
+            onDismissRequest = settingsViewModel::dismissPendingImport,
+            title = {
+                Text(text = stringResource(R.string.settings_backup_confirm_title))
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(
+                            R.string.settings_backup_confirm_body,
+                            PersianDigits.formatNumber(summary.schemaVersion, shellState.language)
+                        ),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.settings_backup_confirm_counts,
+                            PersianDigits.formatNumber(summary.semesterCount, shellState.language),
+                            PersianDigits.formatNumber(summary.courseCount, shellState.language),
+                            PersianDigits.formatNumber(summary.sessionCount, shellState.language),
+                            PersianDigits.formatNumber(summary.assessmentCount, shellState.language),
+                            PersianDigits.formatNumber(summary.attendanceCount, shellState.language),
+                            PersianDigits.formatNumber(summary.taskCount, shellState.language),
+                            PersianDigits.formatNumber(summary.noteCount, shellState.language)
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = settingsViewModel::confirmPendingImport,
+                    modifier = Modifier.testTag("settings_backup_confirm_button")
+                ) {
+                    Text(text = stringResource(R.string.settings_backup_confirm_action))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = settingsViewModel::dismissPendingImport,
+                    modifier = Modifier.testTag("settings_backup_cancel_button")
+                ) {
+                    Text(text = stringResource(R.string.action_cancel))
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun BackupFeedbackBanner(
+    feedback: BackupFeedback,
+    language: AppLanguage
+) {
+    val isError = feedback is BackupFeedback.Error
+    val containerColor = if (isError) {
+        MaterialTheme.colorScheme.errorContainer
+    } else {
+        MaterialTheme.colorScheme.primaryContainer
+    }
+    val contentColor = if (isError) {
+        MaterialTheme.colorScheme.onErrorContainer
+    } else {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    }
+    val message = when (feedback) {
+        is BackupFeedback.Exported -> stringResource(
+            R.string.settings_backup_export_success,
+            PersianDigits.formatNumber(feedback.summary.semesterCount, language),
+            PersianDigits.formatNumber(feedback.summary.courseCount, language),
+            PersianDigits.formatNumber(
+                feedback.summary.assessmentCount + feedback.summary.taskCount,
+                language
+            )
+        )
+        is BackupFeedback.Restored -> stringResource(
+            R.string.settings_backup_restore_success,
+            PersianDigits.formatNumber(feedback.summary.semesterCount, language),
+            PersianDigits.formatNumber(feedback.summary.courseCount, language),
+            PersianDigits.formatNumber(feedback.summary.taskCount, language),
+            PersianDigits.formatNumber(feedback.summary.noteCount, language)
+        )
+        is BackupFeedback.Error -> when (val error = feedback.error) {
+            BackupError.InvalidJson -> stringResource(R.string.settings_backup_error_invalid_json)
+            BackupError.UnsupportedAppId -> stringResource(R.string.settings_backup_error_app_id)
+            is BackupError.UnsupportedSchemaVersion -> stringResource(
+                R.string.settings_backup_error_version,
+                PersianDigits.formatNumber(error.version, language)
+            )
+            is BackupError.InvalidGradingRules -> stringResource(R.string.settings_backup_error_rules)
+            BackupError.ReferentialIntegrityError -> stringResource(R.string.settings_backup_error_integrity)
+            BackupError.InvalidEntityData -> stringResource(R.string.settings_backup_error_entity)
+            BackupError.IoFailure -> stringResource(R.string.settings_backup_error_io)
+        }
+    }
+
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = containerColor,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("settings_backup_feedback")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Icon(
+                imageVector = if (isError) Icons.Outlined.ErrorOutline else Icons.Outlined.CheckCircle,
+                contentDescription = null,
+                tint = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+            )
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = contentColor
+            )
+        }
+    }
+}

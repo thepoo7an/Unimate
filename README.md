@@ -1,11 +1,84 @@
-<div align="center">
+# UniMate (UniMate Pro) — یونی‌میت
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+**دستیار دانشجویی آفلاین‌محور برای دانشجویان دانشگاه‌های ایران**  
+**Offline-First Native Android Student Organizer for Iranian University Students**
 
-  <h1>Built with AI Studio</h2>
+---
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+## معرفی (فارسی)
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+**UniMate** یک اپلیکیشن اندرویدی بومی (Kotlin + Jetpack Compose + Material 3) است که بدون نیاز به اینترنت و با حفظ کامل داده‌ها روی دستگاه کاربر، تمام نیازهای روزمره دانشجویی را پوشش می‌دهد:
 
-</div>
+- **داشبورد هوشمند**: تمرکز بر امتحانات و کارهای نزدیک پیش رو، کلاس بعدی امروز و خلاصه ترم.
+- **برنامه هفتگی (Timetable)**: شروع هفته از شنبه، پشتیبانی از هفته‌های زوج و فرد (`EVERY` / `ODD` / `EVEN`) و تشخیص خودکار تداخل زمانی.
+- **مدیریت ترم‌ها و دروس**: ثبت واحدها، استاد، نمره نهایی و کنترل غیبت‌ها با هشدار پیش از رسیدن به سقف مجاز.
+- **ماشین‌حساب و پیش‌بینی معدل (GPA)**: محاسبه معدل ترم و معدل کل، شبیه‌ساز «چه می‌شود اگر» و هشدار مشروطی بر اساس قوانین قابل تنظیم هر دانشگاه.
+- **تقویم جلالی و یادآورها**: تقویم بومی `PersianCalendar` بدون کتابخانه خارجی و اعلان‌های زمان‌بندی‌شده مقاوم در برابر ریبوت.
+- **دوزبانه و راست‌به‌چپ**: پشتیبانی کامل از فارسی (پیش‌فرض، ارقام فارسی، فونت Vazirmatn) و انگلیسی، با تم تاریک ذغالی/نقره‌ای و تم روشن سفید/آبی ملایم.
+- **پشتیبان‌گیری آفلاین**: خروجی و بازیابی JSON نسخه‌دار با اعتبارسنجی ساختار.
+
+---
+
+## Overview (English)
+
+**UniMate** is a 100% offline-first Android application built with Kotlin, Jetpack Compose (Material 3), Hilt, Room, and DataStore.
+
+### Tech Stack
+- **Language & UI**: Kotlin, Jetpack Compose (Material 3), bundled `Vazirmatn` font
+- **Architecture**: MVVM + Repository + targeted UseCases, Hilt DI, `StateFlow`
+- **Persistence**: Room (`exportSchema = true`, explicit migrations, soft delete) + Preferences DataStore
+- **Calendar**: Native `android.icu.util.PersianCalendar` (UTC stored in DB, Jalali rendered in UI)
+- **Build System**: Gradle Kotlin DSL, Version Catalog (`gradle/libs.versions.toml`), KSP (`minSdk 26`, `targetSdk 36`)
+
+---
+
+## ساخت پروژه از خط فرمان بدون Android Studio (CLI Build)
+
+### ۱. ساخت یا بروزرسانی Gradle Wrapper بدون نیاز به Android Studio
+اگر در محیط لوکال خود فایل‌های Gradle Wrapper را ندارید، با داشتن Gradle روی سیستم (مثلاً از طریق SDKMAN یا پکیج‌منیجر) دستور زیر را در ریشه پروژه اجرا کنید تا `gradlew`، `gradlew.bat` و `gradle/wrapper/gradle-wrapper.jar` ساخته شوند و سپس آن‌ها را commit کنید:
+
+```bash
+gradle wrapper --gradle-version 9.3.1
+chmod +x ./gradlew
+git add gradlew gradlew.bat gradle/wrapper/
+```
+
+### ۲. اجرای تست‌ها و ساخت Debug APK
+```bash
+./gradlew test assembleDebug
+```
+خروجی APK دیباگ در مسیر زیر قرار می‌گیرد:
+`app/build/outputs/apk/debug/app-debug.apk`
+
+---
+
+## تنظیم GitHub Secrets برای نسخه Release امضاشده
+
+گردش‌کار `.github/workflows/release.yml` با اجرای دستی (`workflow_dispatch`) یا تگ نسخه (`v*`) فایل‌های امضاشده `.apk` و `.aab` را تولید می‌کند. **هرگز فایل keystore را در مخزن commit نکنید** و همیشه برای آپدیت‌های بعدی از همان کلید اولیه استفاده کنید.
+
+1. ساخت کلید امضا (یک‌بار برای همیشه):
+```bash
+keytool -genkey -v -keystore unimate-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+```
+2. تبدیل keystore به Base64:
+```bash
+base64 -w 0 unimate-release.jks
+```
+3. ثبت چهار Secret زیر در **GitHub Repository -> Settings -> Secrets and variables -> Actions**:
+- `KEYSTORE_BASE64`
+- `KEYSTORE_PASSWORD`
+- `KEY_ALIAS` (مثلاً `upload`)
+- `KEY_PASSWORD`
+
+---
+
+## نقشه راه فازها (Phases)
+- **Phase 0**: اسکلت پروژه، تم و فونت وزیرمتن، آیکون اختصاصی، مستندات و CI/CD (تکمیل‌شده)
+- **Phase 1**: ناوبری اصلی متریال ۳، تم تطبیقی، تغییر زبان/تقویم/پوسته و صفحات شش‌گانه (تکمیل‌شده)
+- **Phase 2**: پایگاه‌داده Room، DataStore و مدیریت ترم‌ها و دروس (تکمیل‌شده)
+- **Phase 3**: برنامه هفتگی، تشخیص تداخل و تقویم جلالی امتحانات (تکمیل‌شده)
+- **Phase 4**: محاسبه و پیش‌بینی معدل، غیبت‌ها، تکالیف و اعلان‌های محلی (تکمیل‌شده)
+- **Phase 5**: تست‌های واحد کامل، پشتیبان‌گیری/بازیابی JSON و انتشار نسخه MVP (تکمیل‌شده)
+
+## License
+Released under the [MIT License](LICENSE).

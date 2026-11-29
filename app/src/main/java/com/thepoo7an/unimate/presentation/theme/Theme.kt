@@ -1,0 +1,73 @@
+package com.thepoo7an.unimate.presentation.theme
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import com.thepoo7an.unimate.domain.model.ThemeMode
+
+private val UniMateDarkColorScheme = darkColorScheme(
+    primary = SilverPrimary,
+    onPrimary = SilverOnPrimary,
+    primaryContainer = SilverPrimaryContainer,
+    onPrimaryContainer = SilverOnPrimaryContainer,
+    secondary = IceBlueSecondary,
+    onSecondary = IceBlueOnSecondary,
+    secondaryContainer = IceBlueSecondaryContainer,
+    onSecondaryContainer = IceBlueOnSecondaryContainer,
+    background = CharcoalBackground,
+    onBackground = CharcoalTextPrimary,
+    surface = CharcoalSurface,
+    onSurface = CharcoalTextPrimary,
+    surfaceVariant = CharcoalSurfaceVariant,
+    onSurfaceVariant = CharcoalTextSecondary,
+    surfaceContainer = CharcoalSurfaceContainer,
+    surfaceContainerHigh = CharcoalSurfaceContainerHigh,
+    outline = CharcoalOutline,
+    error = DarkError,
+    errorContainer = DarkErrorContainer
+)
+
+private val UniMateLightColorScheme = lightColorScheme(
+    primary = SoftBluePrimary,
+    onPrimary = SoftBlueOnPrimary,
+    primaryContainer = SoftBluePrimaryContainer,
+    onPrimaryContainer = SoftBlueOnPrimaryContainer,
+    secondary = SlateBlueSecondary,
+    onSecondary = SlateBlueOnSecondary,
+    secondaryContainer = SlateBlueSecondaryContainer,
+    onSecondaryContainer = SlateBlueOnSecondaryContainer,
+    background = MistBackground,
+    onBackground = LightTextPrimary,
+    surface = PureWhiteSurface,
+    onSurface = LightTextPrimary,
+    surfaceVariant = SoftGraySurfaceVariant,
+    onSurfaceVariant = LightTextSecondary,
+    surfaceContainer = SoftGrayContainer,
+    surfaceContainerHigh = SoftGrayContainerHigh,
+    outline = LightOutline,
+    error = LightError,
+    errorContainer = LightErrorContainer
+)
+
+@Composable
+fun UniMateTheme(
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    content: @Composable () -> Unit
+) {
+    val useDarkTheme = when (themeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.DARK -> true
+        ThemeMode.LIGHT -> false
+    }
+
+    val colorScheme = if (useDarkTheme) UniMateDarkColorScheme else UniMateLightColorScheme
+
+    MaterialTheme(
+        colorScheme = colorScheme,
+        typography = UniMateTypography,
+        shapes = UniMateShapes,
+        content = content
+    )
+}

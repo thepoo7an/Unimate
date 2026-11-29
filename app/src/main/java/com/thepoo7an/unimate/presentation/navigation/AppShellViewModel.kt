@@ -1,0 +1,66 @@
+package com.thepoo7an.unimate.presentation.navigation
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.thepoo7an.unimate.domain.model.AppLanguage
+import com.thepoo7an.unimate.domain.model.CalendarType
+import com.thepoo7an.unimate.domain.model.ThemeMode
+import com.thepoo7an.unimate.domain.model.UserPreferences
+import com.thepoo7an.unimate.domain.repository.SettingsRepository
+import com.thepoo7an.unimate.presentation.util.DateFormatter
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class AppShellViewModel @Inject constructor(
+    private val settingsRepository: SettingsRepository,
+    private val dateFormatter: DateFormatter
+) : ViewModel() {
+
+    private val referenceUtcMillis: Long = System.currentTimeMillis()
+
+    val uiState: StateFlow<AppShellUiState.Ready> = settingsRepository.preferences
+        .map { prefs -> prefs.toShellState() }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = UserPreferences().toShellState()
+        )
+
+    fun setLanguage(language: AppLanguage) {
+        viewModelScope.launch {
+            settingsRepository.setLanguage(language)
+        }
+    }
+
+    fun setCalendarType(calendarType: CalendarType) {
+        viewModelScope.launch {
+            settingsRepository.setCalendarType(calendarType)
+        }
+    }
+
+    fun setThemeMode(themeMode: ThemeMode) {
+        viewModelScope.launch {
+            settingsRepository.setThemeMode(themeMode)
+        }
+    }
+
+    private fun UserPreferences.toShellState(): AppShellUiState.Ready {
+        return AppShellUiState.Ready(
+            language = language,
+            calendarType = calendarType,
+            themeMode = themeMode,
+            gradingRules = gradingRules,
+            todayFormatted = dateFormatter.formatDate(
+                epochMillisUtc = referenceUtcMillis,
+                language = language,
+                calendarType = calendarType
+            )
+        )
+    }
+}
