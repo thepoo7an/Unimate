@@ -71,6 +71,7 @@ class BackupRepositoryImpl @Inject constructor(
                             writer.write(exported.json)
                         }
                     }
+                    settingsRepository.setLastBackupExportAt(System.currentTimeMillis())
                     BackupOperationResult.Success(exported.summary)
                 } catch (_: IOException) {
                     BackupOperationResult.Failure(BackupError.IoFailure)

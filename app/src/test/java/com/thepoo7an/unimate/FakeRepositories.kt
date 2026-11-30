@@ -28,6 +28,7 @@ import com.thepoo7an.unimate.domain.repository.AttendanceRepository
 import com.thepoo7an.unimate.domain.repository.BackupRepository
 import com.thepoo7an.unimate.domain.repository.ClassSessionRepository
 import com.thepoo7an.unimate.domain.repository.CourseRepository
+import com.thepoo7an.unimate.domain.repository.CrashReportRepository
 import com.thepoo7an.unimate.domain.repository.SemesterRepository
 import com.thepoo7an.unimate.domain.repository.SettingsRepository
 import com.thepoo7an.unimate.domain.repository.StudyNoteRepository
@@ -59,6 +60,14 @@ class FakeSettingsRepository : SettingsRepository {
 
     override suspend fun resetGradingRulesToDefault() {
         state.value = state.value.copy(gradingRules = GradingRules())
+    }
+
+    override suspend fun setLastBackupExportAt(epochMillis: Long) {
+        state.value = state.value.copy(lastBackupExportAt = epochMillis)
+    }
+
+    override suspend fun setBackupReminderSnoozedUntil(epochMillis: Long) {
+        state.value = state.value.copy(backupReminderSnoozedUntil = epochMillis)
     }
 }
 
@@ -488,8 +497,12 @@ class FakeBackupRepository(
     override suspend fun exportToJson(): BackupExportResult =
         BackupExportResult.Failure(BackupError.IoFailure)
 
-    override suspend fun exportToUri(uriString: String): BackupOperationResult =
-        nextExportResult
+    override suspend fun exportToUri(uriString: String): BackupOperationResult {
+        if (nextExportResult is BackupOperationResult.Success) {
+            settingsRepository?.setLastBackupExportAt(System.currentTimeMillis())
+        }
+        return nextExportResult
+    }
 
     override suspend fun inspectBackupJson(rawJson: String): BackupInspectionResult =
         nextInspectionResult
@@ -507,5 +520,28 @@ class FakeBackupRepository(
                 BackupOperationResult.Success(inspection.summary)
             }
         }
+    }
+}
+
+class FakeCrashReportRepository(
+    initialReport: String? = null
+) : CrashReportRepository {
+    var reportText: String? = initialReport
+    var clearedCount: Int = 0
+
+    override fun hasCrashReports(): Boolean = !reportText.isNullOrEmpty()
+
+    override fun getLatestCrashReportText(maxBytes: Int): String? {
+        val current = reportText ?: return null
+        return if (current.toByteArray(Charsets.UTF_8).size <= maxBytes) {
+            current
+        } else {
+            current.take(maxBytes)
+        }
+    }
+
+    override fun clearCrashReports() {
+        reportText = null
+        clearedCount += 1
     }
 }

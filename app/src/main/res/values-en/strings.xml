@@ -333,4 +333,21 @@
     <string name="settings_backup_error_integrity">Entity references inside the backup file are inconsistent.</string>
     <string name="settings_backup_error_entity">One or more records inside the backup file contain invalid fields.</string>
     <string name="settings_backup_error_io">Could not read or write the selected file on device storage.</string>
+    <string name="settings_backup_last_date">Last backup: %1$s</string>
+    <string name="settings_backup_last_never">Last backup: Never</string>
+
+    <!-- Dashboard Backup Reminder -->
+    <string name="dashboard_backup_reminder_title">Back up your data</string>
+    <string name="dashboard_backup_reminder_desc">Your data is stored only on this device. Export a JSON backup to keep it safe if your phone is lost or replaced.</string>
+    <string name="dashboard_backup_reminder_cta">Back up</string>
+    <string name="dashboard_backup_reminder_dismiss">Dismiss</string>
+
+    <!-- Error Report -->
+    <string name="settings_section_error_report">Error report</string>
+    <string name="settings_error_report_available">Local crash logs are stored on your device. Reports are shared only if you tap Share.</string>
+    <string name="settings_error_report_empty">No error reports</string>
+    <string name="settings_error_report_share_button">Share error report</string>
+    <string name="settings_error_report_clear_button">Clear reports</string>
+    <string name="settings_error_report_share_subject">UniMate Error Report</string>
+    <string name="settings_error_report_share_chooser">Share error report via…</string>
 </resources>

@@ -206,6 +206,14 @@ class JsonBackupRobolectricTest {
         assertEquals(1, exported.summary.semesterCount)
         assertEquals(1, exported.summary.courseCount)
         assertEquals(1, exported.summary.taskCount)
+        assertTrue(!exported.json.contains("lastBackupExportAt"))
+        assertTrue(!exported.json.contains("backupReminderSnoozedUntil"))
+
+        val tempBackupFile = java.io.File(context.cacheDir, "test_export.json")
+        val uriExport = backupRepository.exportToUri(android.net.Uri.fromFile(tempBackupFile).toString())
+        assertTrue(uriExport is BackupOperationResult.Success)
+        assertTrue(settingsRepository.preferences.first().lastBackupExportAt != null)
+        tempBackupFile.delete()
 
         // Mutate database & settings to simulate restoring onto a different device state
         settingsRepository.setLanguage(AppLanguage.PERSIAN)

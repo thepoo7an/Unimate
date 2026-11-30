@@ -15,4 +15,6 @@ interface SettingsRepository {
     suspend fun setThemeMode(themeMode: ThemeMode)
     suspend fun updateGradingRules(rules: GradingRules)
     suspend fun resetGradingRulesToDefault()
+    suspend fun setLastBackupExportAt(epochMillis: Long)
+    suspend fun setBackupReminderSnoozedUntil(epochMillis: Long)
 }

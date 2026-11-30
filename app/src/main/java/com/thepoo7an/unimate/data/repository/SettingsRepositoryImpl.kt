@@ -37,4 +37,12 @@ class SettingsRepositoryImpl @Inject constructor(
     override suspend fun resetGradingRulesToDefault() {
         settingsDataStore.updateGradingRules(GradingRules())
     }
+
+    override suspend fun setLastBackupExportAt(epochMillis: Long) {
+        settingsDataStore.setLastBackupExportAt(epochMillis)
+    }
+
+    override suspend fun setBackupReminderSnoozedUntil(epochMillis: Long) {
+        settingsDataStore.setBackupReminderSnoozedUntil(epochMillis)
+    }
 }

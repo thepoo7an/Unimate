@@ -1,8 +1,11 @@
 package com.thepoo7an.unimate.presentation.dashboard
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,12 +18,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoGraph
+import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.School
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -52,6 +57,7 @@ import com.thepoo7an.unimate.presentation.util.PersianDigits
 import java.time.Instant
 import java.time.ZoneId
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DashboardScreen(
     shellState: AppShellUiState.Ready,
@@ -67,6 +73,75 @@ fun DashboardScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        if (dashboardState.showBackupReminder) {
+            item(key = "backup_reminder_banner") {
+                AnimatedVisibility(visible = dashboardState.showBackupReminder) {
+                    Card(
+                        shape = MaterialTheme.shapes.large,
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer
+                        ),
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.secondary.copy(alpha = 0.4f)
+                        ),
+                        modifier = Modifier
+                            .widthIn(max = 720.dp)
+                            .fillMaxWidth()
+                            .testTag("dashboard_backup_reminder_banner")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Backup,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                                Text(
+                                    text = stringResource(R.string.dashboard_backup_reminder_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                            }
+                            Text(
+                                text = stringResource(R.string.dashboard_backup_reminder_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.9f)
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = { onNavigate(AppRoute.Settings(scrollToBackup = true)) },
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("dashboard_backup_reminder_cta")
+                                ) {
+                                    Text(text = stringResource(R.string.dashboard_backup_reminder_cta))
+                                }
+                                TextButton(
+                                    onClick = viewModel::dismissBackupReminder,
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("dashboard_backup_reminder_dismiss")
+                                ) {
+                                    Text(text = stringResource(R.string.dashboard_backup_reminder_dismiss))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // 1. Primary Hero Focus (User Q1 selection): Upcoming Exams & Deadlines
         item {
             Card(
@@ -496,7 +571,7 @@ fun DashboardScreen(
                         icon = Icons.Outlined.Palette,
                         label = stringResource(R.string.dashboard_action_settings),
                         testTag = "quick_action_settings",
-                        onClick = { onNavigate(AppRoute.Settings) },
+                        onClick = { onNavigate(AppRoute.Settings()) },
                         modifier = Modifier.weight(1f)
                     )
                 }

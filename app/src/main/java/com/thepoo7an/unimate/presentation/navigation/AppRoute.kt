@@ -35,7 +35,7 @@ sealed interface AppRoute {
     data object CalendarTasks : AppRoute
 
     @Serializable
-    data object Settings : AppRoute
+    data class Settings(val scrollToBackup: Boolean = false) : AppRoute
 }
 
 enum class TopLevelDestination(
@@ -82,7 +82,7 @@ enum class TopLevelDestination(
         testTag = "nav_item_calendar_tasks"
     ),
     SETTINGS(
-        route = AppRoute.Settings,
+        route = AppRoute.Settings(),
         labelRes = R.string.nav_settings,
         selectedIcon = Icons.Filled.Settings,
         unselectedIcon = Icons.Outlined.Settings,

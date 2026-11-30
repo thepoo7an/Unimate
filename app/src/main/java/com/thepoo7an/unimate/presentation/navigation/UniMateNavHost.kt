@@ -35,6 +35,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.thepoo7an.unimate.R
 import com.thepoo7an.unimate.domain.model.AppLanguage
 import com.thepoo7an.unimate.domain.model.CalendarType
@@ -58,7 +59,7 @@ fun UniMateNavHost(
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
-    val isSettingsRoute = currentDestination.isRoute(AppRoute.Settings)
+    val isSettingsRoute = currentDestination.isRoute(AppRoute.Settings())
 
     val navigateTopLevel: (AppRoute) -> Unit = { target ->
         navController.navigate(target) {
@@ -78,7 +79,7 @@ fun UniMateNavHost(
             currentDestination.isRoute(AppRoute.Courses) -> stringResource(R.string.courses_title)
             currentDestination.isRoute(AppRoute.Gpa) -> stringResource(R.string.gpa_title)
             currentDestination.isRoute(AppRoute.CalendarTasks) -> stringResource(R.string.calendar_title)
-            currentDestination.isRoute(AppRoute.Settings) -> stringResource(R.string.settings_title)
+            currentDestination.isRoute(AppRoute.Settings()) -> stringResource(R.string.settings_title)
             else -> stringResource(R.string.dashboard_title)
         }
         val topBarSubtitle = if (currentDestination == null || currentDestination.isRoute(AppRoute.Dashboard)) {
@@ -135,7 +136,7 @@ fun UniMateNavHost(
                         showSettingsAction = !useNavigationRail && !isSettingsRoute,
                         onBackClick = { navController.popBackStack() },
                         onSettingsClick = {
-                            navController.navigate(AppRoute.Settings) {
+                            navController.navigate(AppRoute.Settings()) {
                                 launchSingleTop = true
                             }
                         }
@@ -189,8 +190,8 @@ fun UniMateNavHost(
                         DashboardScreen(
                             shellState = shellState,
                             onNavigate = { route ->
-                                if (route == AppRoute.Settings) {
-                                    navController.navigate(AppRoute.Settings) {
+                                if (route is AppRoute.Settings) {
+                                    navController.navigate(route) {
                                         launchSingleTop = true
                                     }
                                 } else {
@@ -217,9 +218,11 @@ fun UniMateNavHost(
                     composable<AppRoute.CalendarTasks> {
                         CalendarTasksScreen(shellState = shellState)
                     }
-                    composable<AppRoute.Settings> {
+                    composable<AppRoute.Settings> { backStackEntry ->
+                        val settingsArgs = backStackEntry.toRoute<AppRoute.Settings>()
                         SettingsScreen(
                             shellState = shellState,
+                            scrollToBackup = settingsArgs.scrollToBackup,
                             onSelectLanguage = onSelectLanguage,
                             onSelectCalendarType = onSelectCalendarType,
                             onSelectThemeMode = onSelectThemeMode
@@ -239,6 +242,6 @@ private fun NavDestination?.isRoute(route: AppRoute): Boolean {
         AppRoute.Courses -> hasRoute<AppRoute.Courses>()
         AppRoute.Gpa -> hasRoute<AppRoute.Gpa>()
         AppRoute.CalendarTasks -> hasRoute<AppRoute.CalendarTasks>()
-        AppRoute.Settings -> hasRoute<AppRoute.Settings>()
+        is AppRoute.Settings -> hasRoute<AppRoute.Settings>()
     }
 }

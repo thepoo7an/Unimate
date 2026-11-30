@@ -9,6 +9,7 @@ import com.thepoo7an.unimate.domain.model.BackupSummary
 import com.thepoo7an.unimate.domain.model.GradingRules
 import com.thepoo7an.unimate.domain.model.RepeatedCoursePolicy
 import com.thepoo7an.unimate.domain.repository.BackupRepository
+import com.thepoo7an.unimate.domain.repository.CrashReportRepository
 import com.thepoo7an.unimate.domain.repository.SettingsRepository
 import com.thepoo7an.unimate.domain.usecase.GradingRuleValidationError
 import com.thepoo7an.unimate.domain.usecase.GradingRuleValidationResult
@@ -51,15 +52,21 @@ data class PendingBackupImport(
 
 data class SettingsBackupUiState(
     val isBusy: Boolean = false,
+    val lastBackupExportAt: Long? = null,
     val pendingImport: PendingBackupImport? = null,
     val feedback: BackupFeedback? = null
+)
+
+data class SettingsCrashReportUiState(
+    val hasReports: Boolean = false
 )
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val validateGradingRules: ValidateGradingRulesUseCase,
-    private val backupRepository: BackupRepository
+    private val backupRepository: BackupRepository,
+    private val crashReportRepository: CrashReportRepository
 ) : ViewModel() {
 
     private val _rulesState = MutableStateFlow(SettingsRulesUiState())
@@ -68,10 +75,19 @@ class SettingsViewModel @Inject constructor(
     private val _backupState = MutableStateFlow(SettingsBackupUiState())
     val backupState: StateFlow<SettingsBackupUiState> = _backupState.asStateFlow()
 
+    private val _crashReportState = MutableStateFlow(
+        SettingsCrashReportUiState(hasReports = crashReportRepository.hasCrashReports())
+    )
+    val crashReportState: StateFlow<SettingsCrashReportUiState> = _crashReportState.asStateFlow()
+
     init {
         viewModelScope.launch {
-            val rules = settingsRepository.preferences.first().gradingRules
-            applyRulesToInputs(rules)
+            val initialPrefs = settingsRepository.preferences.first()
+            applyRulesToInputs(initialPrefs.gradingRules)
+            _backupState.update { it.copy(lastBackupExportAt = initialPrefs.lastBackupExportAt) }
+            settingsRepository.preferences.collect { prefs ->
+                _backupState.update { it.copy(lastBackupExportAt = prefs.lastBackupExportAt) }
+            }
         }
     }
 
@@ -245,6 +261,23 @@ class SettingsViewModel @Inject constructor(
 
     fun clearBackupFeedback() {
         _backupState.update { it.copy(feedback = null) }
+    }
+
+    fun refreshCrashReports() {
+        _crashReportState.value = SettingsCrashReportUiState(
+            hasReports = crashReportRepository.hasCrashReports()
+        )
+    }
+
+    fun getShareableCrashReportText(): String? {
+        return crashReportRepository.getLatestCrashReportText(
+            CrashReportRepository.DEFAULT_MAX_SHARE_BYTES
+        )
+    }
+
+    fun clearCrashReports() {
+        crashReportRepository.clearCrashReports()
+        refreshCrashReports()
     }
 
     private fun applyRulesToInputs(

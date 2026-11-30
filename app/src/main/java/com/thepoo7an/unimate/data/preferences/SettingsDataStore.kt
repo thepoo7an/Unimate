@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.thepoo7an.unimate.domain.model.AppLanguage
 import com.thepoo7an.unimate.domain.model.CalendarType
@@ -34,6 +35,8 @@ class SettingsDataStore @Inject constructor(
         val TOTAL_SESSIONS_PER_COURSE = intPreferencesKey("total_sessions_per_course")
         val MAX_ABSENCES = intPreferencesKey("max_absences")
         val REPEATED_COURSE_POLICY = stringPreferencesKey("repeated_course_policy")
+        val LAST_BACKUP_EXPORT_AT = longPreferencesKey("last_backup_export_at")
+        val BACKUP_REMINDER_SNOOZED_UNTIL = longPreferencesKey("backup_reminder_snoozed_until")
     }
 
     val preferencesFlow: Flow<UserPreferences> = dataStore.data
@@ -58,7 +61,9 @@ class SettingsDataStore @Inject constructor(
                     maxAbsences = prefs[Keys.MAX_ABSENCES] ?: defaults.maxAbsences,
                     repeatedCoursePolicy = prefs[Keys.REPEATED_COURSE_POLICY]
                         .toEnumOrDefault(defaults.repeatedCoursePolicy)
-                )
+                ),
+                lastBackupExportAt = prefs[Keys.LAST_BACKUP_EXPORT_AT],
+                backupReminderSnoozedUntil = prefs[Keys.BACKUP_REMINDER_SNOOZED_UNTIL] ?: 0L
             )
         }
 
@@ -83,6 +88,14 @@ class SettingsDataStore @Inject constructor(
             prefs[Keys.MAX_ABSENCES] = rules.maxAbsences
             prefs[Keys.REPEATED_COURSE_POLICY] = rules.repeatedCoursePolicy.name
         }
+    }
+
+    suspend fun setLastBackupExportAt(epochMillis: Long) {
+        dataStore.edit { it[Keys.LAST_BACKUP_EXPORT_AT] = epochMillis }
+    }
+
+    suspend fun setBackupReminderSnoozedUntil(epochMillis: Long) {
+        dataStore.edit { it[Keys.BACKUP_REMINDER_SNOOZED_UNTIL] = epochMillis }
     }
 
     private inline fun <reified T : Enum<T>> String?.toEnumOrDefault(defaultValue: T): T {

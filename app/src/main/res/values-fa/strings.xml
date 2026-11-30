@@ -333,4 +333,21 @@
     <string name="settings_backup_error_integrity">ارجاع بین ترم‌ها، دروس یا جلسات در فایل پشتیبان ناسازگار است.</string>
     <string name="settings_backup_error_entity">برخی فیلدهای داده‌ای (مانند عنوان، واحد یا ساعت) در فایل پشتیبان نامعتبر هستند.</string>
     <string name="settings_backup_error_io">خطا در خواندن یا نوشتن فایل در حافظه دستگاه رخ داد.</string>
+    <string name="settings_backup_last_date">آخرین پشتیبان‌گیری: %1$s</string>
+    <string name="settings_backup_last_never">آخرین پشتیبان‌گیری: هنوز انجام نشده</string>
+
+    <!-- Dashboard Backup Reminder -->
+    <string name="dashboard_backup_reminder_title">از داده‌های خود نسخه پشتیبان بگیرید</string>
+    <string name="dashboard_backup_reminder_desc">اطلاعات شما فقط روی همین دستگاه نگهداری می‌شود. برای جلوگیری از از دست رفتن داده‌ها هنگام تعویض یا گم شدن گوشی، فایل پشتیبان JSON تهیه کنید.</string>
+    <string name="dashboard_backup_reminder_cta">پشتیبان‌گیری</string>
+    <string name="dashboard_backup_reminder_dismiss">یادآوری بعداً</string>
+
+    <!-- Error Report -->
+    <string name="settings_section_error_report">گزارش خطا</string>
+    <string name="settings_error_report_available">گزارش خطای محلی روی دستگاه ثبت شده است. گزارش‌ها فقط در صورت انتخاب اشتراک‌گذاری توسط شما ارسال می‌شوند.</string>
+    <string name="settings_error_report_empty">گزارش خطایی وجود ندارد</string>
+    <string name="settings_error_report_share_button">اشتراک‌گذاری گزارش خطا</string>
+    <string name="settings_error_report_clear_button">پاک کردن گزارش‌ها</string>
+    <string name="settings_error_report_share_subject">گزارش خطای UniMate</string>
+    <string name="settings_error_report_share_chooser">ارسال گزارش خطا با…</string>
 </resources>

@@ -11,13 +11,16 @@ import com.thepoo7an.unimate.domain.repository.AssessmentRepository
 import com.thepoo7an.unimate.domain.repository.ClassSessionRepository
 import com.thepoo7an.unimate.domain.repository.CourseRepository
 import com.thepoo7an.unimate.domain.repository.SemesterRepository
+import com.thepoo7an.unimate.domain.repository.SettingsRepository
 import com.thepoo7an.unimate.domain.repository.TaskRepository
+import com.thepoo7an.unimate.domain.usecase.ShouldShowBackupReminder
 import com.thepoo7an.unimate.presentation.util.JalaliDateFormatter
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 data class DashboardExamPreview(
@@ -42,7 +45,8 @@ sealed interface DashboardUiState {
         val activeTotalUnits: Int = 0,
         val upcomingExams: List<DashboardExamPreview> = emptyList(),
         val upcomingTasks: List<DashboardTaskPreview> = emptyList(),
-        val todayClasses: List<DashboardSessionPreview> = emptyList()
+        val todayClasses: List<DashboardSessionPreview> = emptyList(),
+        val showBackupReminder: Boolean = false
     ) : DashboardUiState
 }
 
@@ -52,10 +56,22 @@ class DashboardViewModel @Inject constructor(
     courseRepository: CourseRepository,
     classSessionRepository: ClassSessionRepository,
     assessmentRepository: AssessmentRepository,
-    taskRepository: TaskRepository
+    taskRepository: TaskRepository,
+    private val settingsRepository: SettingsRepository,
+    private val shouldShowBackupReminder: ShouldShowBackupReminder
 ) : ViewModel() {
 
-    val uiState: StateFlow<DashboardUiState.Ready> = combine(
+    private data class AcademicSnapshot(
+        val activeSemesterTitle: String?,
+        val activeCourseCount: Int,
+        val activeTotalUnits: Int,
+        val upcomingExams: List<DashboardExamPreview>,
+        val upcomingTasks: List<DashboardTaskPreview>,
+        val todayClasses: List<DashboardSessionPreview>,
+        val hasCourseOrTask: Boolean
+    )
+
+    private val academicSnapshotFlow = combine(
         semesterRepository.observeActiveSemester(),
         courseRepository.observeAllCourses(),
         classSessionRepository.observeAllSessions(),
@@ -100,17 +116,45 @@ class DashboardViewModel @Inject constructor(
             }
             .sortedBy { it.session.startTime }
 
-        DashboardUiState.Ready(
+        AcademicSnapshot(
             activeSemesterTitle = activeSemester?.title,
             activeCourseCount = activeSemesterCourses.size,
             activeTotalUnits = activeNonDropped.sumOf { it.units },
             upcomingExams = upcomingExams,
             upcomingTasks = upcomingTasks,
-            todayClasses = todayClasses
+            todayClasses = todayClasses,
+            hasCourseOrTask = allCourses.isNotEmpty() || tasks.isNotEmpty()
+        )
+    }
+
+    val uiState: StateFlow<DashboardUiState.Ready> = combine(
+        academicSnapshotFlow,
+        settingsRepository.preferences
+    ) { snapshot, prefs ->
+        val showReminder = shouldShowBackupReminder(
+            hasCourseOrTask = snapshot.hasCourseOrTask,
+            lastBackupExportAt = prefs.lastBackupExportAt,
+            snoozedUntil = prefs.backupReminderSnoozedUntil
+        )
+        DashboardUiState.Ready(
+            activeSemesterTitle = snapshot.activeSemesterTitle,
+            activeCourseCount = snapshot.activeCourseCount,
+            activeTotalUnits = snapshot.activeTotalUnits,
+            upcomingExams = snapshot.upcomingExams,
+            upcomingTasks = snapshot.upcomingTasks,
+            todayClasses = snapshot.todayClasses,
+            showBackupReminder = showReminder
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = DashboardUiState.Ready()
     )
+
+    fun dismissBackupReminder() {
+        viewModelScope.launch {
+            val snoozeUntil = System.currentTimeMillis() + ShouldShowBackupReminder.SNOOZE_DURATION_MILLIS
+            settingsRepository.setBackupReminderSnoozedUntil(snoozeUntil)
+        }
+    }
 }

@@ -6,6 +6,7 @@ import com.thepoo7an.unimate.data.repository.AttendanceRepositoryImpl
 import com.thepoo7an.unimate.data.repository.BackupRepositoryImpl
 import com.thepoo7an.unimate.data.repository.ClassSessionRepositoryImpl
 import com.thepoo7an.unimate.data.repository.CourseRepositoryImpl
+import com.thepoo7an.unimate.data.repository.CrashReportRepositoryImpl
 import com.thepoo7an.unimate.data.repository.SemesterRepositoryImpl
 import com.thepoo7an.unimate.data.repository.SettingsRepositoryImpl
 import com.thepoo7an.unimate.data.repository.StudyNoteRepositoryImpl
@@ -16,6 +17,7 @@ import com.thepoo7an.unimate.domain.repository.AttendanceRepository
 import com.thepoo7an.unimate.domain.repository.BackupRepository
 import com.thepoo7an.unimate.domain.repository.ClassSessionRepository
 import com.thepoo7an.unimate.domain.repository.CourseRepository
+import com.thepoo7an.unimate.domain.repository.CrashReportRepository
 import com.thepoo7an.unimate.domain.repository.SemesterRepository
 import com.thepoo7an.unimate.domain.repository.SettingsRepository
 import com.thepoo7an.unimate.domain.repository.StudyNoteRepository
@@ -69,4 +71,8 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindBackupRepository(impl: BackupRepositoryImpl): BackupRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindCrashReportRepository(impl: CrashReportRepositoryImpl): CrashReportRepository
 }

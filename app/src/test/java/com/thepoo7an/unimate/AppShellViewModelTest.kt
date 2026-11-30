@@ -14,11 +14,13 @@ import com.thepoo7an.unimate.domain.usecase.DetectClassConflictUseCase
 import com.thepoo7an.unimate.domain.usecase.EvaluateAttendanceUseCase
 import com.thepoo7an.unimate.domain.usecase.GradingRuleValidationError
 import com.thepoo7an.unimate.domain.usecase.GradingRuleValidationResult
+import com.thepoo7an.unimate.domain.usecase.ShouldShowBackupReminder
 import com.thepoo7an.unimate.domain.usecase.ValidateGradingRulesUseCase
 import com.thepoo7an.unimate.presentation.calendar.CalendarSection
 import com.thepoo7an.unimate.presentation.calendar.CalendarTasksViewModel
 import com.thepoo7an.unimate.presentation.courses.CourseFilter
 import com.thepoo7an.unimate.presentation.courses.CoursesViewModel
+import com.thepoo7an.unimate.presentation.dashboard.DashboardViewModel
 import com.thepoo7an.unimate.presentation.gpa.GpaViewModel
 import com.thepoo7an.unimate.presentation.navigation.AppShellViewModel
 import com.thepoo7an.unimate.domain.model.BackupError
@@ -28,6 +30,7 @@ import com.thepoo7an.unimate.presentation.settings.SettingsViewModel
 import com.thepoo7an.unimate.presentation.timetable.AcademicDay
 import com.thepoo7an.unimate.presentation.timetable.TimetableViewModel
 import com.thepoo7an.unimate.presentation.util.DateFormatter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collect
@@ -265,19 +268,27 @@ class AppShellViewModelTest {
     }
 
     @Test
-    fun `settings viewmodel manages backup export, import preview confirmation, and error feedback`() = runTest {
+    fun `settings viewmodel manages backup export, import preview confirmation, crash reports, and error feedback`() = runTest {
         val settingsRepo = FakeSettingsRepository()
         val backupRepo = FakeBackupRepository(settingsRepo).apply {
             restoredGradingRulesOnImport = GradingRules(passingGrade = 12.0, maxGrade = 20.0, probationThreshold = 13.0)
         }
+        val crashRepo = FakeCrashReportRepository(initialReport = "Stacktrace line 1")
         val vm = SettingsViewModel(
             settingsRepository = settingsRepo,
             validateGradingRules = ValidateGradingRulesUseCase(),
-            backupRepository = backupRepo
+            backupRepository = backupRepo,
+            crashReportRepository = crashRepo
         )
+
+        assertTrue(vm.crashReportState.value.hasReports)
+        assertEquals("Stacktrace line 1", vm.getShareableCrashReportText())
+        vm.clearCrashReports()
+        assertEquals(false, vm.crashReportState.value.hasReports)
 
         vm.exportBackupToUri("content://backup/export.json")
         assertTrue(vm.backupState.value.feedback is BackupFeedback.Exported)
+        assertTrue(vm.backupState.value.lastBackupExportAt != null)
 
         vm.inspectBackupFromUri("content://backup/import.json")
         assertTrue(vm.backupState.value.pendingImport != null)
@@ -291,5 +302,45 @@ class AppShellViewModelTest {
         vm.inspectBackupFromUri("content://backup/bad.json")
         val errorFeedback = vm.backupState.value.feedback as BackupFeedback.Error
         assertEquals(BackupError.UnsupportedSchemaVersion(99), errorFeedback.error)
+    }
+
+    @Test
+    fun `dashboard viewmodel shows backup reminder when data exists and snoozes on dismiss`() = runTest {
+        val semesterRepo = FakeSemesterRepository()
+        val courseRepo = FakeCourseRepository()
+        val sessionRepo = FakeClassSessionRepository()
+        val assessmentRepo = FakeAssessmentRepository()
+        val taskRepo = FakeTaskRepository()
+        val settingsRepo = FakeSettingsRepository()
+
+        val dashboardVm = DashboardViewModel(
+            semesterRepository = semesterRepo,
+            courseRepository = courseRepo,
+            classSessionRepository = sessionRepo,
+            assessmentRepository = assessmentRepo,
+            taskRepository = taskRepo,
+            settingsRepository = settingsRepo,
+            shouldShowBackupReminder = ShouldShowBackupReminder()
+        )
+        val job = backgroundScope.launch(testDispatcher) { dashboardVm.uiState.collect() }
+
+        assertEquals(false, dashboardVm.uiState.value.showBackupReminder)
+
+        taskRepo.upsertTask(
+            id = null,
+            courseId = null,
+            title = "تکلیف نمونه",
+            notes = "",
+            deadline = null,
+            isDone = false,
+            reminderMinutesBefore = null
+        )
+        assertEquals(true, dashboardVm.uiState.value.showBackupReminder)
+
+        dashboardVm.dismissBackupReminder()
+        assertEquals(false, dashboardVm.uiState.value.showBackupReminder)
+        assertTrue(settingsRepo.preferences.first().backupReminderSnoozedUntil > System.currentTimeMillis())
+
+        job.cancel()
     }
 }

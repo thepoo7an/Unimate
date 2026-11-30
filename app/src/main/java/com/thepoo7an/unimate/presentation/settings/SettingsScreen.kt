@@ -1,8 +1,10 @@
 package com.thepoo7an.unimate.presentation.settings
 
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -13,14 +15,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Backup
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.AlertDialog
@@ -39,9 +46,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -56,10 +66,11 @@ import com.thepoo7an.unimate.domain.model.RepeatedCoursePolicy
 import com.thepoo7an.unimate.domain.model.ThemeMode
 import com.thepoo7an.unimate.domain.usecase.GradingRuleValidationError
 import com.thepoo7an.unimate.presentation.navigation.AppShellUiState
+import com.thepoo7an.unimate.presentation.util.JalaliDateFormatter
 import com.thepoo7an.unimate.presentation.util.PersianDigits
 import java.time.LocalDate
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun SettingsScreen(
     shellState: AppShellUiState.Ready,
@@ -67,10 +78,24 @@ fun SettingsScreen(
     onSelectCalendarType: (CalendarType) -> Unit,
     onSelectThemeMode: (ThemeMode) -> Unit,
     modifier: Modifier = Modifier,
+    scrollToBackup: Boolean = false,
     settingsViewModel: SettingsViewModel = hiltViewModel()
 ) {
+    val context = LocalContext.current
     val rulesState by settingsViewModel.rulesState.collectAsStateWithLifecycle()
     val backupState by settingsViewModel.backupState.collectAsStateWithLifecycle()
+    val crashReportState by settingsViewModel.crashReportState.collectAsStateWithLifecycle()
+    val backupBringIntoViewRequester = remember { BringIntoViewRequester() }
+
+    LaunchedEffect(scrollToBackup) {
+        if (scrollToBackup) {
+            backupBringIntoViewRequester.bringIntoView()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        settingsViewModel.refreshCrashReports()
+    }
 
     val exportBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -418,6 +443,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .widthIn(max = 720.dp)
                 .fillMaxWidth()
+                .bringIntoViewRequester(backupBringIntoViewRequester)
                 .testTag("settings_backup_card")
         ) {
             Column(
@@ -444,6 +470,21 @@ fun SettingsScreen(
                     text = stringResource(R.string.settings_backup_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                val lastBackupText = backupState.lastBackupExportAt?.let { exportedAt ->
+                    val formattedDate = JalaliDateFormatter.formatDate(
+                        epochMillisUtc = exportedAt,
+                        language = shellState.language,
+                        calendarType = shellState.calendarType
+                    )
+                    stringResource(R.string.settings_backup_last_date, formattedDate)
+                } ?: stringResource(R.string.settings_backup_last_never)
+                Text(
+                    text = lastBackupText,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.testTag("settings_last_backup_text")
                 )
 
                 backupState.feedback?.let { feedback ->
@@ -499,6 +540,102 @@ fun SettingsScreen(
                         )
                         Text(text = stringResource(R.string.settings_backup_import_button))
                     }
+                }
+            }
+        }
+
+        val shareSubject = stringResource(R.string.settings_error_report_share_subject)
+        val shareChooserTitle = stringResource(R.string.settings_error_report_share_chooser)
+        OutlinedCard(
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.outlinedCardColors(
+                containerColor = MaterialTheme.colorScheme.surface
+            ),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+            modifier = Modifier
+                .widthIn(max = 720.dp)
+                .fillMaxWidth()
+                .testTag("settings_crash_report_card")
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.BugReport,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_section_error_report),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                if (crashReportState.hasReports) {
+                    Text(
+                        text = stringResource(R.string.settings_error_report_available),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = {
+                                val reportText = settingsViewModel.getShareableCrashReportText()
+                                if (!reportText.isNullOrBlank()) {
+                                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_SUBJECT, shareSubject)
+                                        putExtra(Intent.EXTRA_TEXT, reportText)
+                                    }
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent.createChooser(sendIntent, shareChooserTitle)
+                                        )
+                                    }
+                                }
+                            },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("settings_share_crash_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Share,
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 6.dp)
+                            )
+                            Text(text = stringResource(R.string.settings_error_report_share_button))
+                        }
+
+                        OutlinedButton(
+                            onClick = settingsViewModel::clearCrashReports,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("settings_clear_crash_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.DeleteOutline,
+                                contentDescription = null,
+                                modifier = Modifier.padding(end = 6.dp)
+                            )
+                            Text(text = stringResource(R.string.settings_error_report_clear_button))
+                        }
+                    }
+                } else {
+                    Text(
+                        text = stringResource(R.string.settings_error_report_empty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("settings_no_crash_text")
+                    )
                 }
             }
         }

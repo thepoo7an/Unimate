@@ -6,6 +6,9 @@ on:
     tags:
       - 'v*'
 
+permissions:
+  contents: write
+
 jobs:
   release-build:
     name: Signed Release APK & AAB
@@ -49,6 +52,23 @@ jobs:
             -Pandroid.injected.signing.key.alias="${{ secrets.KEY_ALIAS }}" \
             -Pandroid.injected.signing.key.password="${{ secrets.KEY_PASSWORD }}"
 
+      - name: Rename release outputs and generate SHA256SUMS.txt
+        run: |
+          apk_src=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n 1)
+          aab_src=$(find app/build/outputs/bundle/release -maxdepth 1 -name '*.aab' | head -n 1)
+          if [ -z "$apk_src" ] || [ -z "$aab_src" ]; then
+            echo "Expected release APK or AAB not found"
+            exit 1
+          fi
+          apk_name="UniMate-${{ github.ref_name }}.apk"
+          aab_name="UniMate-${{ github.ref_name }}.aab"
+          mv "$apk_src" "app/build/outputs/apk/release/${apk_name}"
+          mv "$aab_src" "app/build/outputs/bundle/release/${aab_name}"
+          mkdir -p release-assets
+          cp "app/build/outputs/apk/release/${apk_name}" "release-assets/${apk_name}"
+          cp "app/build/outputs/bundle/release/${aab_name}" "release-assets/${aab_name}"
+          (cd release-assets && sha256sum "${apk_name}" "${aab_name}" > SHA256SUMS.txt)
+
       - name: Upload signed Release APK
         uses: actions/upload-artifact@v4
         with:
@@ -62,6 +82,23 @@ jobs:
           name: unimate-release-aab
           path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
+
+      - name: Upload SHA256SUMS.txt
+        uses: actions/upload-artifact@v4
+        with:
+          name: unimate-release-checksums
+          path: release-assets/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release-assets/UniMate-${{ github.ref_name }}.apk
+            release-assets/UniMate-${{ github.ref_name }}.aab
+            release-assets/SHA256SUMS.txt
 
       - name: Clean up temporary keystore
         if: always()
