@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="fa" dir="rtl" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#12161F" />
+  <meta name="description" content="UniMate — دستیار دانشجویی آفلاین‌محور (نسخه وب و PWA)" />
+  <title>UniMate — یونی‌میت</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="nav-rail" aria-label="Main navigation">
+      <button class="nav-btn active" data-nav-route="dashboard">
+        <span>🏠</span>
+        <span class="nav-label">داشبورد</span>
+      </button>
+      <button class="nav-btn" data-nav-route="timetable">
+        <span>🗓️</span>
+        <span class="nav-label">برنامه</span>
+      </button>
+      <button class="nav-btn" data-nav-route="courses">
+        <span>📚</span>
+        <span class="nav-label">دروس</span>
+      </button>
+      <button class="nav-btn" data-nav-route="gpa">
+        <span>📊</span>
+        <span class="nav-label">معدل</span>
+      </button>
+      <button class="nav-btn" data-nav-route="calendar">
+        <span>📝</span>
+        <span class="nav-label">تقویم</span>
+      </button>
+      <button class="nav-btn" data-nav-route="settings">
+        <span>⚙️</span>
+        <span class="nav-label">تنظیمات</span>
+      </button>
+    </aside>
+
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-brand">
+          <button class="btn btn-ghost hidden" id="topbar-back-btn" aria-label="Back">←</button>
+          <img src="./icons/icon-192.png" alt="UniMate" class="brand-icon" />
+          <div>
+            <h1 id="topbar-title">داشبورد</h1>
+            <p id="topbar-subtitle" class="topbar-sub"></p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-tonal hidden" id="install-pwa-btn">نصب وب‌اپ (PWA)</button>
+          <span class="badge badge-neutral" id="offline-badge">آفلاین وب</span>
+          <button class="btn btn-ghost" id="topbar-settings-btn" aria-label="Settings">⚙️</button>
+        </div>
+      </header>
+
+      <main class="main-content" id="main-view"></main>
+    </div>
+  </div>
+
+  <nav class="bottom-nav" aria-label="Bottom navigation">
+    <button class="nav-btn active" data-nav-route="dashboard">
+      <span>🏠</span>
+      <span class="nav-label">داشبورد</span>
+    </button>
+    <button class="nav-btn" data-nav-route="timetable">
+      <span>🗓️</span>
+      <span class="nav-label">برنامه</span>
+    </button>
+    <button class="nav-btn" data-nav-route="courses">
+      <span>📚</span>
+      <span class="nav-label">دروس</span>
+    </button>
+    <button class="nav-btn" data-nav-route="gpa">
+      <span>📊</span>
+      <span class="nav-label">معدل</span>
+    </button>
+    <button class="nav-btn" data-nav-route="calendar">
+      <span>📝</span>
+      <span class="nav-label">تقویم</span>
+    </button>
+  </nav>
+
+  <div class="modal-backdrop hidden" id="modal-backdrop">
+    <div class="modal-card" id="modal-content" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

@@ -22,6 +22,17 @@
 
 ---
 
+## نسخه وب و PWA (اجرا و نصب روی گوشی از طریق مرورگر)
+
+نسخه وب استاتیک و آفلاین‌محور **UniMate Web PWA** در پوشه [`web/`](web/) قرار دارد و از طریق گردش‌کار [`.github/workflows/pages.yml`](.github/workflows/pages.yml) به‌صورت خودکار روی **GitHub Pages** منتشر می‌شود:
+
+- **آدرس وب اپ**: `https://thepoo7an.github.io/Unimate/`
+- **راه‌اندازی یک‌باره در گیت‌هاب**: در مخزن گیت‌هاب به مسیر **Settings -> Pages -> Build and deployment** بروید و **Source** را روی **GitHub Actions** قرار دهید.
+- **نصب روی گوشی بدون نیاز به APK / Keystore**: پس از باز کردن آدرس بالا در کروم (اندروید) یا سافاری (آیفون)، گزینه **Add to Home Screen / Install app** را بزنید تا اپ مانند یک برنامه مستقل روی گوشی نصب شود و با Service Worker به‌صورت آفلاین نیز کار کند.
+- **سازگاری کامل با بکاپ اندروید**: فایل‌های پشتیبان JSON (`schemaVersion = 1`) بین نسخه اندروید و نسخه وب کاملاً قابل جابه‌جایی هستند.
+
+---
+
 ## Overview (English)
 
 **UniMate** is a 100% offline-first Android application built with Kotlin, Jetpack Compose (Material 3), Hilt, Room, and DataStore.
