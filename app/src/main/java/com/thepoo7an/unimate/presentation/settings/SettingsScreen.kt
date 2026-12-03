@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.UploadFile
@@ -65,6 +66,7 @@ import com.thepoo7an.unimate.domain.model.CalendarType
 import com.thepoo7an.unimate.domain.model.RepeatedCoursePolicy
 import com.thepoo7an.unimate.domain.model.ThemeMode
 import com.thepoo7an.unimate.domain.usecase.GradingRuleValidationError
+import com.thepoo7an.unimate.presentation.components.TintedIconBadge
 import com.thepoo7an.unimate.presentation.navigation.AppShellUiState
 import com.thepoo7an.unimate.presentation.util.JalaliDateFormatter
 import com.thepoo7an.unimate.presentation.util.PersianDigits
@@ -135,11 +137,20 @@ fun SettingsScreen(
                 modifier = Modifier.padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Text(
-                    text = stringResource(R.string.settings_section_appearance),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    TintedIconBadge(
+                        icon = Icons.Outlined.Palette,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_section_appearance),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
 
                 Text(
                     text = stringResource(R.string.settings_language_label),
@@ -248,12 +259,11 @@ fun SettingsScreen(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Tune,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
+                    TintedIconBadge(
+                        icon = Icons.Outlined.Tune,
+                        tint = MaterialTheme.colorScheme.secondary
                     )
                     Text(
                         text = stringResource(R.string.settings_section_rules),
@@ -452,12 +462,11 @@ fun SettingsScreen(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Backup,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
+                    TintedIconBadge(
+                        icon = Icons.Outlined.Backup,
+                        tint = MaterialTheme.colorScheme.tertiary
                     )
                     Text(
                         text = stringResource(R.string.settings_section_backup),
@@ -563,12 +572,11 @@ fun SettingsScreen(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.BugReport,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
+                    TintedIconBadge(
+                        icon = Icons.Outlined.BugReport,
+                        tint = MaterialTheme.colorScheme.error
                     )
                     Text(
                         text = stringResource(R.string.settings_section_error_report),

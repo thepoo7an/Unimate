@@ -2,26 +2,32 @@ package com.thepoo7an.unimate.presentation.dashboard
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoGraph
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.EventAvailable
-import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.School
@@ -30,7 +36,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
@@ -39,8 +44,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -51,11 +60,15 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.thepoo7an.unimate.R
 import com.thepoo7an.unimate.domain.model.WeekType
+import com.thepoo7an.unimate.presentation.components.CircularProgressRing
+import com.thepoo7an.unimate.presentation.components.TintedIconBadge
 import com.thepoo7an.unimate.presentation.navigation.AppRoute
 import com.thepoo7an.unimate.presentation.navigation.AppShellUiState
+import com.thepoo7an.unimate.presentation.theme.CourseAccentColors
 import com.thepoo7an.unimate.presentation.util.JalaliDateFormatter
 import com.thepoo7an.unimate.presentation.util.PersianDigits
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -67,6 +80,14 @@ fun DashboardScreen(
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val dashboardState by viewModel.uiState.collectAsStateWithLifecycle()
+    val greetingRes = remember {
+        when (LocalTime.now().hour) {
+            in 5..11 -> R.string.dashboard_greeting_morning
+            in 12..16 -> R.string.dashboard_greeting_afternoon
+            in 17..20 -> R.string.dashboard_greeting_evening
+            else -> R.string.dashboard_greeting_night
+        }
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -99,10 +120,10 @@ fun DashboardScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Backup,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                TintedIconBadge(
+                                    icon = Icons.Outlined.Backup,
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.25f)
                                 )
                                 Text(
                                     text = stringResource(R.string.dashboard_backup_reminder_title),
@@ -155,200 +176,390 @@ fun DashboardScreen(
             }
         }
 
-        // 1. Primary Hero Focus: Upcoming Exams & Deadlines
+        // 0. Personalized Greeting + Circular Term Progress Gauge
+        item(key = "greeting_term_standing") {
+            val pct = (dashboardState.intelligence.semesterProgressFraction * 100f).toInt().coerceIn(0, 100)
+            val weekNum = dashboardState.intelligence.academicWeekNumber
+            val weekParity = dashboardState.intelligence.academicWeekParity
+
+            OutlinedCard(
+                onClick = { onNavigate(AppRoute.Courses) },
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.outlinedCardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                modifier = Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxWidth()
+                    .testTag("dashboard_greeting_card")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(18.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                shape = MaterialTheme.shapes.extraSmall,
+                                color = MaterialTheme.colorScheme.tertiaryContainer
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.dashboard_term_overview_badge),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                            if (weekNum != null && weekParity != null) {
+                                val weekStr = PersianDigits.formatNumber(weekNum, shellState.language)
+                                val badgeRes = if (weekParity == WeekType.ODD) {
+                                    R.string.dashboard_week_odd_badge
+                                } else {
+                                    R.string.dashboard_week_even_badge
+                                }
+                                Surface(
+                                    shape = MaterialTheme.shapes.extraSmall,
+                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                ) {
+                                    Text(
+                                        text = stringResource(badgeRes, weekStr),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = stringResource(greetingRes),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+
+                        Text(
+                            text = dashboardState.activeSemesterTitle?.let {
+                                PersianDigits.format(it, shellState.language)
+                            } ?: stringResource(R.string.dashboard_semester_none_info),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (dashboardState.activeSemesterTitle != null) {
+                                Surface(
+                                    shape = MaterialTheme.shapes.small,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.dashboard_courses_units_pill,
+                                            PersianDigits.formatNumber(dashboardState.activeCourseCount, shellState.language),
+                                            PersianDigits.formatNumber(dashboardState.activeTotalUnits, shellState.language)
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                            if (dashboardState.upcomingTasks.isNotEmpty()) {
+                                Surface(
+                                    shape = MaterialTheme.shapes.small,
+                                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.dashboard_pending_tasks_pill,
+                                            PersianDigits.formatNumber(dashboardState.upcomingTasks.size, shellState.language)
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    CircularProgressRing(
+                        progress = if (dashboardState.activeSemesterTitle != null) {
+                            dashboardState.intelligence.semesterProgressFraction
+                        } else {
+                            0f
+                        },
+                        centerValue = "${PersianDigits.formatNumber(pct, shellState.language)}٪",
+                        centerLabel = if (weekNum != null) {
+                            "W${PersianDigits.formatNumber(weekNum, shellState.language)}"
+                        } else {
+                            null
+                        },
+                        accentColor = MaterialTheme.colorScheme.tertiary,
+                        ringSize = 86.dp,
+                        strokeWidth = 8.dp
+                    )
+                }
+            }
+        }
+
+        // 1. Primary Hero Focus: Upcoming Exams & Deadlines with Gradient Surface
         item {
             Card(
                 shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                ),
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
                 modifier = Modifier
                     .widthIn(max = 720.dp)
                     .fillMaxWidth()
                     .testTag("dashboard_upcoming_hero_card")
             ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                )
+                            )
+                        )
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Column(
+                        modifier = Modifier.padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(40.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.EventAvailable,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.padding(8.dp)
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.EventAvailable,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.padding(8.dp)
+                                )
+                            }
+                            Text(
+                                text = stringResource(R.string.dashboard_upcoming_title),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                         }
-                        Text(
-                            text = stringResource(R.string.dashboard_upcoming_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
 
-                    if (dashboardState.upcomingExams.isEmpty() && dashboardState.upcomingTasks.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.dashboard_upcoming_empty_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
+                        if (dashboardState.upcomingExams.isEmpty() && dashboardState.upcomingTasks.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.dashboard_upcoming_empty_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
 
-                        Text(
-                            text = stringResource(R.string.dashboard_upcoming_empty_desc),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                        )
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            dashboardState.upcomingExams.forEach { examPreview ->
-                                val exam = examPreview.assessment
-                                val dateStr = JalaliDateFormatter.formatDate(
-                                    epochMillisUtc = exam.date,
-                                    language = shellState.language,
-                                    calendarType = shellState.calendarType
-                                )
-                                val timeStr = JalaliDateFormatter.formatTimeOfDay(
-                                    minutesFromMidnight = exam.startTime,
-                                    language = shellState.language
-                                )
-                                Surface(
-                                    shape = MaterialTheme.shapes.small,
-                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Surface(
-                                                shape = MaterialTheme.shapes.small,
-                                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                                            ) {
-                                                Text(
-                                                    text = stringResource(R.string.dashboard_upcoming_exam_badge),
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                                )
-                                            }
-                                            Text(
-                                                text = PersianDigits.format(
-                                                    "${examPreview.course.name} — ${exam.title}",
-                                                    shellState.language
-                                                ),
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
-                                        }
-                                        val seatSuffix = if (exam.seatNumber.isNotBlank()) {
-                                            " • ${stringResource(R.string.exam_seat_badge, PersianDigits.format(exam.seatNumber, shellState.language))}"
-                                        } else {
-                                            ""
-                                        }
-                                        Text(
-                                            text = stringResource(
-                                                R.string.dashboard_upcoming_exam_line,
-                                                dateStr,
-                                                PersianDigits.format(exam.location.ifBlank { "-" }, shellState.language),
-                                                timeStr
-                                            ) + seatSuffix,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                            }
-
-                            dashboardState.upcomingTasks.forEach { taskPreview ->
-                                val task = taskPreview.task
-                                val deadlineText = task.deadline?.let { millis ->
-                                    val zoned = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
+                            Text(
+                                text = stringResource(R.string.dashboard_upcoming_empty_desc),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                            )
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                dashboardState.upcomingExams.forEach { examPreview ->
+                                    val exam = examPreview.assessment
                                     val dateStr = JalaliDateFormatter.formatDate(
-                                        millis,
-                                        shellState.language,
-                                        shellState.calendarType
+                                        epochMillisUtc = exam.date,
+                                        language = shellState.language,
+                                        calendarType = shellState.calendarType
                                     )
                                     val timeStr = JalaliDateFormatter.formatTimeOfDay(
-                                        zoned.hour * 60 + zoned.minute,
-                                        shellState.language
+                                        minutesFromMidnight = exam.startTime,
+                                        language = shellState.language
                                     )
-                                    stringResource(R.string.dashboard_upcoming_task_line, "$dateStr • $timeStr")
-                                } ?: stringResource(R.string.task_no_deadline)
-
-                                Surface(
-                                    shape = MaterialTheme.shapes.small,
-                                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    Surface(
+                                        shape = MaterialTheme.shapes.medium,
+                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(IntrinsicSize.Min)
                                         ) {
-                                            Surface(
-                                                shape = MaterialTheme.shapes.small,
-                                                color = MaterialTheme.colorScheme.tertiaryContainer
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(4.dp)
+                                                    .fillMaxHeight()
+                                                    .background(MaterialTheme.colorScheme.primary)
+                                            )
+                                            Column(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp)
                                             ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Surface(
+                                                        shape = MaterialTheme.shapes.extraSmall,
+                                                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                                    ) {
+                                                        Text(
+                                                            text = stringResource(R.string.dashboard_upcoming_exam_badge),
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = MaterialTheme.colorScheme.primary,
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                        )
+                                                    }
+                                                    Text(
+                                                        text = PersianDigits.format(
+                                                            "${examPreview.course.name} — ${exam.title}",
+                                                            shellState.language
+                                                        ),
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                }
+                                                val seatSuffix = if (exam.seatNumber.isNotBlank()) {
+                                                    " • ${stringResource(R.string.exam_seat_badge, PersianDigits.format(exam.seatNumber, shellState.language))}"
+                                                } else {
+                                                    ""
+                                                }
                                                 Text(
-                                                    text = stringResource(R.string.dashboard_upcoming_task_badge),
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    text = stringResource(
+                                                        R.string.dashboard_upcoming_exam_line,
+                                                        dateStr,
+                                                        PersianDigits.format(exam.location.ifBlank { "-" }, shellState.language),
+                                                        timeStr
+                                                    ) + seatSuffix,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                                 )
                                             }
-                                            val titlePrefix = taskPreview.course?.let { "${it.name} — " }.orEmpty()
-                                            Text(
-                                                text = PersianDigits.format(
-                                                    "$titlePrefix${task.title}",
-                                                    shellState.language
-                                                ),
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onSurface
-                                            )
                                         }
-                                        Text(
-                                            text = deadlineText,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                }
+
+                                dashboardState.upcomingTasks.forEach { taskPreview ->
+                                    val task = taskPreview.task
+                                    val taskAccent = CourseAccentColors.warningAccent(MaterialTheme.colorScheme)
+                                    val deadlineText = task.deadline?.let { millis ->
+                                        val zoned = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
+                                        val dateStr = JalaliDateFormatter.formatDate(
+                                            millis,
+                                            shellState.language,
+                                            shellState.calendarType
                                         )
+                                        val timeStr = JalaliDateFormatter.formatTimeOfDay(
+                                            zoned.hour * 60 + zoned.minute,
+                                            shellState.language
+                                        )
+                                        stringResource(R.string.dashboard_upcoming_task_line, "$dateStr • $timeStr")
+                                    } ?: stringResource(R.string.task_no_deadline)
+
+                                    Surface(
+                                        shape = MaterialTheme.shapes.medium,
+                                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(IntrinsicSize.Min)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(4.dp)
+                                                    .fillMaxHeight()
+                                                    .background(taskAccent)
+                                            )
+                                            Column(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Surface(
+                                                        shape = MaterialTheme.shapes.extraSmall,
+                                                        color = taskAccent.copy(alpha = 0.16f)
+                                                    ) {
+                                                        Text(
+                                                            text = stringResource(R.string.dashboard_upcoming_task_badge),
+                                                            style = MaterialTheme.typography.labelSmall,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = taskAccent,
+                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                        )
+                                                    }
+                                                    val titlePrefix = taskPreview.course?.let { "${it.name} — " }.orEmpty()
+                                                    Text(
+                                                        text = PersianDigits.format(
+                                                            "$titlePrefix${task.title}",
+                                                            shellState.language
+                                                        ),
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                }
+                                                Text(
+                                                    text = deadlineText,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
 
-                    FilledTonalButton(
-                        onClick = { onNavigate(AppRoute.CalendarTasks) },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("dashboard_open_calendar_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.CalendarMonth,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.size(8.dp))
-                        Text(text = stringResource(R.string.dashboard_upcoming_cta))
+                        FilledTonalButton(
+                            onClick = { onNavigate(AppRoute.CalendarTasks) },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("dashboard_open_calendar_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CalendarMonth,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Text(text = stringResource(R.string.dashboard_upcoming_cta))
+                        }
                     }
                 }
             }
@@ -365,7 +576,7 @@ fun DashboardScreen(
             )
         }
 
-        // 2. Today's Classes Card
+        // 2. Today's Classes Card with Course Color Dots
         item {
             OutlinedCard(
                 shape = MaterialTheme.shapes.large,
@@ -380,7 +591,7 @@ fun DashboardScreen(
             ) {
                 Column(
                     modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -389,16 +600,16 @@ fun DashboardScreen(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Schedule,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
+                            TintedIconBadge(
+                                icon = Icons.Outlined.Schedule,
+                                tint = MaterialTheme.colorScheme.tertiary
                             )
                             Text(
                                 text = stringResource(R.string.dashboard_today_classes_title),
                                 style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
@@ -422,6 +633,10 @@ fun DashboardScreen(
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             dashboardState.todayClasses.forEach { preview ->
+                                val dotColor = CourseAccentColors.accentFor(
+                                    key = preview.course.id,
+                                    colorScheme = MaterialTheme.colorScheme
+                                )
                                 val startStr = JalaliDateFormatter.formatTimeOfDay(
                                     preview.session.startTime,
                                     shellState.language
@@ -436,15 +651,22 @@ fun DashboardScreen(
                                     WeekType.EVEN -> stringResource(R.string.parity_even)
                                 }
                                 Surface(
-                                    shape = MaterialTheme.shapes.small,
+                                    shape = MaterialTheme.shapes.medium,
                                     color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(10.dp)
+                                                .clip(CircleShape)
+                                                .background(dotColor)
+                                        )
                                         Column(
                                             modifier = Modifier.weight(1f),
                                             verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -452,7 +674,7 @@ fun DashboardScreen(
                                             Text(
                                                 text = PersianDigits.format(preview.course.name, shellState.language),
                                                 style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.Medium,
+                                                fontWeight = FontWeight.SemiBold,
                                                 color = MaterialTheme.colorScheme.onSurface
                                             )
                                             val locPart = if (preview.session.location.isNotBlank()) {
@@ -466,11 +688,18 @@ fun DashboardScreen(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
-                                        Text(
-                                            text = stringResource(R.string.timetable_session_time_range, startStr, endStr),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
+                                        Surface(
+                                            shape = MaterialTheme.shapes.small,
+                                            color = dotColor.copy(alpha = 0.14f)
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.timetable_session_time_range, startStr, endStr),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = dotColor,
+                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -480,19 +709,9 @@ fun DashboardScreen(
             }
         }
 
-        // 3. Semester & Active Rules Summary
+        // 3. Active University Rules Summary
         item {
             val rules = shellState.gradingRules
-            val semesterInfo = if (dashboardState.activeSemesterTitle != null) {
-                stringResource(
-                    R.string.dashboard_semester_active_info,
-                    PersianDigits.format(dashboardState.activeSemesterTitle.orEmpty(), shellState.language),
-                    PersianDigits.formatNumber(dashboardState.activeCourseCount, shellState.language),
-                    PersianDigits.formatNumber(dashboardState.activeTotalUnits, shellState.language)
-                )
-            } else {
-                stringResource(R.string.dashboard_semester_none_info)
-            }
             val rulesText = stringResource(
                 R.string.dashboard_semester_summary_desc,
                 PersianDigits.formatNumber(rules.passingGrade, shellState.language),
@@ -503,8 +722,8 @@ fun DashboardScreen(
             )
 
             Card(
-                onClick = { onNavigate(AppRoute.Courses) },
-                shape = MaterialTheme.shapes.medium,
+                onClick = { onNavigate(AppRoute.Settings()) },
+                shape = MaterialTheme.shapes.large,
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainer
                 ),
@@ -519,65 +738,17 @@ fun DashboardScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.School,
-                        contentDescription = null,
+                    TintedIconBadge(
+                        icon = Icons.Outlined.School,
                         tint = MaterialTheme.colorScheme.primary
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = stringResource(R.string.dashboard_semester_summary_title),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            val weekNum = dashboardState.intelligence.academicWeekNumber
-                            val weekParity = dashboardState.intelligence.academicWeekParity
-                            if (weekNum != null && weekParity != null) {
-                                val weekStr = PersianDigits.formatNumber(weekNum, shellState.language)
-                                val badgeRes = if (weekParity == WeekType.ODD) {
-                                    R.string.dashboard_week_odd_badge
-                                } else {
-                                    R.string.dashboard_week_even_badge
-                                }
-                                Surface(
-                                    shape = MaterialTheme.shapes.small,
-                                    color = MaterialTheme.colorScheme.secondaryContainer
-                                ) {
-                                    Text(
-                                        text = stringResource(badgeRes, weekStr),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                    )
-                                }
-                            }
-                        }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            text = semesterInfo,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.primary
+                            text = stringResource(R.string.dashboard_semester_summary_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
-                        if (dashboardState.activeSemesterTitle != null) {
-                            val pct = (dashboardState.intelligence.semesterProgressFraction * 100f).toInt().coerceIn(0, 100)
-                            LinearProgressIndicator(
-                                progress = { dashboardState.intelligence.semesterProgressFraction },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Text(
-                                text = stringResource(
-                                    R.string.dashboard_semester_progress_label,
-                                    PersianDigits.formatNumber(pct, shellState.language)
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                         Text(
                             text = rulesText,
                             style = MaterialTheme.typography.bodySmall,
@@ -588,7 +759,7 @@ fun DashboardScreen(
             }
         }
 
-        // 4. Quick Actions Grid
+        // 4. Quick Actions Grid with Colorful Tinted Icon Wrappers
         item {
             Column(
                 modifier = Modifier
@@ -599,6 +770,7 @@ fun DashboardScreen(
                 Text(
                     text = stringResource(R.string.dashboard_quick_actions_title),
                     style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
 
@@ -607,8 +779,9 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     QuickActionTile(
-                        icon = Icons.Outlined.MenuBook,
+                        icon = Icons.AutoMirrored.Outlined.MenuBook,
                         label = stringResource(R.string.dashboard_action_courses),
+                        accentColor = MaterialTheme.colorScheme.primary,
                         testTag = "quick_action_courses",
                         onClick = { onNavigate(AppRoute.Courses) },
                         modifier = Modifier.weight(1f)
@@ -616,6 +789,7 @@ fun DashboardScreen(
                     QuickActionTile(
                         icon = Icons.Outlined.AutoGraph,
                         label = stringResource(R.string.dashboard_action_gpa),
+                        accentColor = MaterialTheme.colorScheme.tertiary,
                         testTag = "quick_action_gpa",
                         onClick = { onNavigate(AppRoute.Gpa) },
                         modifier = Modifier.weight(1f)
@@ -629,6 +803,7 @@ fun DashboardScreen(
                     QuickActionTile(
                         icon = Icons.Outlined.Schedule,
                         label = stringResource(R.string.dashboard_action_timetable),
+                        accentColor = MaterialTheme.colorScheme.secondary,
                         testTag = "quick_action_timetable",
                         onClick = { onNavigate(AppRoute.Timetable) },
                         modifier = Modifier.weight(1f)
@@ -636,6 +811,7 @@ fun DashboardScreen(
                     QuickActionTile(
                         icon = Icons.Outlined.Palette,
                         label = stringResource(R.string.dashboard_action_settings),
+                        accentColor = CourseAccentColors.warningAccent(MaterialTheme.colorScheme),
                         testTag = "quick_action_settings",
                         onClick = { onNavigate(AppRoute.Settings()) },
                         modifier = Modifier.weight(1f)
@@ -652,13 +828,14 @@ fun DashboardScreen(
 private fun QuickActionTile(
     icon: ImageVector,
     label: String,
+    accentColor: Color,
     testTag: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     OutlinedCard(
         onClick = onClick,
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.outlinedCardColors(
             containerColor = MaterialTheme.colorScheme.surface
         ),
@@ -670,19 +847,20 @@ private fun QuickActionTile(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 16.dp),
+                .padding(horizontal = 12.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(22.dp)
+            TintedIconBadge(
+                icon = icon,
+                tint = accentColor,
+                badgeSize = 38,
+                iconSize = 20
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

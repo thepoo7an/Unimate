@@ -16,17 +16,25 @@ private val UniMateDarkColorScheme = darkColorScheme(
     onSecondary = IceBlueOnSecondary,
     secondaryContainer = IceBlueSecondaryContainer,
     onSecondaryContainer = IceBlueOnSecondaryContainer,
+    tertiary = EmeraldTertiaryDark,
+    onTertiary = EmeraldOnTertiaryDark,
+    tertiaryContainer = EmeraldTertiaryContainerDark,
+    onTertiaryContainer = EmeraldOnTertiaryContainerDark,
     background = CharcoalBackground,
     onBackground = CharcoalTextPrimary,
     surface = CharcoalSurface,
     onSurface = CharcoalTextPrimary,
     surfaceVariant = CharcoalSurfaceVariant,
     onSurfaceVariant = CharcoalTextSecondary,
+    surfaceContainerLowest = CharcoalSurfaceContainerLowest,
+    surfaceContainerLow = CharcoalSurfaceContainerLow,
     surfaceContainer = CharcoalSurfaceContainer,
     surfaceContainerHigh = CharcoalSurfaceContainerHigh,
+    surfaceContainerHighest = CharcoalSurfaceContainerHighest,
     outline = CharcoalOutline,
     error = DarkError,
-    errorContainer = DarkErrorContainer
+    errorContainer = DarkErrorContainer,
+    onErrorContainer = DarkOnErrorContainer
 )
 
 private val UniMateLightColorScheme = lightColorScheme(
@@ -38,17 +46,25 @@ private val UniMateLightColorScheme = lightColorScheme(
     onSecondary = SlateBlueOnSecondary,
     secondaryContainer = SlateBlueSecondaryContainer,
     onSecondaryContainer = SlateBlueOnSecondaryContainer,
+    tertiary = EmeraldTertiaryLight,
+    onTertiary = EmeraldOnTertiaryLight,
+    tertiaryContainer = EmeraldTertiaryContainerLight,
+    onTertiaryContainer = EmeraldOnTertiaryContainerLight,
     background = MistBackground,
     onBackground = LightTextPrimary,
     surface = PureWhiteSurface,
     onSurface = LightTextPrimary,
     surfaceVariant = SoftGraySurfaceVariant,
     onSurfaceVariant = LightTextSecondary,
+    surfaceContainerLowest = SoftGrayContainerLowest,
+    surfaceContainerLow = SoftGrayContainerLow,
     surfaceContainer = SoftGrayContainer,
     surfaceContainerHigh = SoftGrayContainerHigh,
+    surfaceContainerHighest = SoftGrayContainerHighest,
     outline = LightOutline,
     error = LightError,
-    errorContainer = LightErrorContainer
+    errorContainer = LightErrorContainer,
+    onErrorContainer = LightOnErrorContainer
 )
 
 @Composable

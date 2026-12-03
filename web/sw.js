@@ -1,4 +1,4 @@
-const CACHE_NAME = 'unimate-web-v1';
+const CACHE_NAME = 'unimate-web-v2';
 const ASSETS = [
   './',
   './index.html',

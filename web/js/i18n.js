@@ -48,6 +48,13 @@ export const STRINGS = {
     dashboardTimelineOverdue: 'عقب‌افتاده',
     dashboardTimelineToday: 'امروز',
     dashboardTimelineMarkDone: 'انجام شد',
+    greetingMorning: 'صبح بخیر دانشجو',
+    greetingAfternoon: 'ظهر بخیر دانشجو',
+    greetingEvening: 'عصر بخیر دانشجو',
+    greetingNight: 'شب بخیر دانشجو',
+    termStandingBadge: 'نمای کلی ترم',
+    coursesUnitsPill: '{c} درس • {u} واحد',
+    pendingTasksPill: '{n} کار پیش‌رو',
 
     days: ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه'],
     parityAll: 'کل هفته',
@@ -71,6 +78,7 @@ export const STRINGS = {
     timetableErrorTime: 'ساعت پایان باید بعد از ساعت شروع باشد.',
     timetableConflictWarning: 'تداخل زمانی شناسایی شد:',
     timetableConflictOverride: 'با وجود تداخل زمانی، ذخیره شود',
+    timetableSessionsCount: '{n} کلاس',
 
     coursesTitle: 'ترم‌ها و دروس',
     coursesNoSemesterTitle: 'هنوز ترمی ثبت نشده است',
@@ -122,6 +130,9 @@ export const STRINGS = {
     attendanceSafe: 'در محدوده مجاز',
     attendanceDateLabel: 'تاریخ جلسه',
     attendanceEmpty: 'هنوز جلسه‌ای ثبت نشده است.',
+    attendanceOverviewTitle: 'نمای کلی حضور و غیاب',
+    attendancePercentLabel: 'حضور',
+    attendanceNoRecords: 'هنوز جلسه‌ای برای محاسبه حضور ثبت نشده است',
 
     gpaTitle: 'ماشین‌حساب معدل',
     gpaSemesterLabel: 'معدل ترم جاری',
@@ -146,6 +157,9 @@ export const STRINGS = {
     gpaTargetUnreachable: 'با واحدهای باقی‌مانده قابل دستیابی نیست.',
     gpaTargetNoRemaining: 'درس در حال گذراندنی برای محاسبه باقی نمانده است.',
     gpaTargetInvalid: 'لطفاً عددی معتبر بین ۰ تا سقف نمره وارد کنید.',
+    gpaTrendTitle: 'روند پیشرفت معدل در ترم‌ها',
+    gpaTrendPeak: 'بیشترین: {v}',
+    gpaTrendEmpty: 'با ثبت نمره در ترم‌ها، نمودار روند معدل اینجا نمایش داده می‌شود.',
 
     calendarTitle: 'تقویم و کارها',
     tabExams: 'امتحانات',
@@ -185,6 +199,8 @@ export const STRINGS = {
     noteTitleLabel: 'عنوان یادداشت *',
     noteContentLabel: 'متن خلاصه یا نکات',
     notesEmpty: 'هنوز یادداشت درسی ثبت نشده است.',
+    notesSearchPlaceholder: 'جستجو در عنوان، متن یا نام درس…',
+    notesSearchEmpty: 'یادداشتی با عبارت موردنظر پیدا نشد.',
 
     settingsTitle: 'تنظیمات و پشتیبان‌گیری',
     settingsAppearance: 'ظاهر و زبان',
@@ -268,6 +284,13 @@ export const STRINGS = {
     dashboardTimelineOverdue: 'Overdue',
     dashboardTimelineToday: 'Today',
     dashboardTimelineMarkDone: 'Mark done',
+    greetingMorning: 'Good morning',
+    greetingAfternoon: 'Good afternoon',
+    greetingEvening: 'Good evening',
+    greetingNight: 'Good night',
+    termStandingBadge: 'Term Standing',
+    coursesUnitsPill: '{c} courses • {u} units',
+    pendingTasksPill: '{n} pending tasks',
 
     days: ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
     parityAll: 'All',
@@ -291,6 +314,7 @@ export const STRINGS = {
     timetableErrorTime: 'End time must be after start time.',
     timetableConflictWarning: 'Schedule conflict detected:',
     timetableConflictOverride: 'Save anyway despite time conflict',
+    timetableSessionsCount: '{n} classes',
 
     coursesTitle: 'Semesters & Courses',
     coursesNoSemesterTitle: 'No semesters created yet',
@@ -342,6 +366,9 @@ export const STRINGS = {
     attendanceSafe: 'Within limit',
     attendanceDateLabel: 'Session Date',
     attendanceEmpty: 'No attendance records yet.',
+    attendanceOverviewTitle: 'Overall Attendance',
+    attendancePercentLabel: 'Present',
+    attendanceNoRecords: 'Log attendance in any course to view semester stats',
 
     gpaTitle: 'GPA Calculator',
     gpaSemesterLabel: 'Semester GPA',
@@ -366,6 +393,9 @@ export const STRINGS = {
     gpaTargetUnreachable: 'Not reachable with remaining units.',
     gpaTargetNoRemaining: 'No remaining in-progress GPA courses in this semester.',
     gpaTargetInvalid: 'Enter a valid number between 0 and max grade.',
+    gpaTrendTitle: 'Semester-wise GPA Trend',
+    gpaTrendPeak: 'Peak: {v}',
+    gpaTrendEmpty: 'Add graded courses across semesters to chart your GPA trend.',
 
     calendarTitle: 'Calendar & Tasks',
     tabExams: 'Exams',
@@ -405,6 +435,8 @@ export const STRINGS = {
     noteTitleLabel: 'Note Title *',
     noteContentLabel: 'Summary / Notes',
     notesEmpty: 'No study notes yet.',
+    notesSearchPlaceholder: 'Search notes by title, content, or course…',
+    notesSearchEmpty: 'No study notes match your search query.',
 
     settingsTitle: 'Settings & Backup',
     settingsAppearance: 'Appearance & Language',

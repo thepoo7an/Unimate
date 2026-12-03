@@ -1,5 +1,6 @@
 import {
   calculateGpaOverview,
+  calculateSemesterGpa,
   calculateTargetSemesterGpa,
   computeSemesterIntelligence,
   detectClassConflict,
@@ -30,9 +31,147 @@ let examFilter = 'ALL';
 let taskFilter = 'PENDING';
 let whatIfGrades = {};
 let targetGpaInput = '';
+let noteSearchQuery = '';
 let settingsFeedback = null;
 let backupFeedback = null;
 let deferredInstallPrompt = null;
+
+const ACCENT_PALETTE_DARK = ['#38bdf8', '#818cf8', '#34d399', '#fbbf24', '#c084fc', '#fb7185'];
+const ACCENT_PALETTE_LIGHT = ['#0284c7', '#4f46e5', '#059669', '#d97706', '#9333ea', '#e11d48'];
+
+function isDarkTheme() {
+  return document.documentElement.dataset.theme !== 'light';
+}
+
+function courseAccent(key) {
+  const str = String(key || 'default');
+  let hash = 0;
+  for (let i = 0; i < str.length; i += 1) {
+    hash = ((hash << 5) - hash + str.charCodeAt(i)) | 0;
+  }
+  const palette = isDarkTheme() ? ACCENT_PALETTE_DARK : ACCENT_PALETTE_LIGHT;
+  return palette[Math.abs(hash) % palette.length];
+}
+
+function tpl(template, vars) {
+  return String(template || '').replace(/\{(\w+)\}/g, (_, k) => (vars[k] != null ? String(vars[k]) : ''));
+}
+
+function timeGreeting(s) {
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 12) return s.greetingMorning;
+  if (hour >= 12 && hour < 17) return s.greetingAfternoon;
+  if (hour >= 17 && hour < 21) return s.greetingEvening;
+  return s.greetingNight;
+}
+
+function iconBadge(symbol, color, bgAlpha = '0.16') {
+  return `<span class="icon-badge" style="color:${color};background:color-mix(in srgb, ${color} ${Math.round(Number(bgAlpha) * 100)}%, transparent)" aria-hidden="true">${symbol}</span>`;
+}
+
+function renderCircularRingSvg(percent, valueText, subText, strokeColor = 'var(--tertiary)', large = false) {
+  const clamped = Math.max(0, Math.min(100, Number(percent) || 0));
+  const r = 34;
+  const circ = 2 * Math.PI * r;
+  const offset = circ * (1 - clamped / 100);
+  return `
+    <div class="ring-wrap ${large ? 'ring-lg' : ''}">
+      <svg class="ring-svg" viewBox="0 0 84 84" aria-hidden="true">
+        <circle cx="42" cy="42" r="${r}" fill="none" stroke="var(--ring-track)" stroke-width="8"></circle>
+        <circle cx="42" cy="42" r="${r}" fill="none" stroke="${strokeColor}" stroke-width="8" stroke-linecap="round"
+          stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"></circle>
+      </svg>
+      <div class="ring-label">
+        <span class="ring-value">${esc(valueText)}</span>
+        ${subText ? `<span class="ring-sub">${esc(subText)}</span>` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function buildTrendPoints(semesters, allCourses, rules, selectedSemesterId, hypotheticalGrades) {
+  return [...semesters]
+    .filter((sem) => sem.deletedAt == null)
+    .sort((a, b) => a.startDate - b.startDate)
+    .map((sem) => {
+      const semCourses = allCourses.filter((c) => c.semesterId === sem.id && c.deletedAt == null);
+      const sim = sem.id === selectedSemesterId ? hypotheticalGrades : {};
+      const summary = calculateSemesterGpa(semCourses, rules, sim);
+      return summary.gpa != null ? { id: sem.id, label: sem.title, gpa: summary.gpa } : null;
+    })
+    .filter(Boolean);
+}
+
+function renderGpaTrendSvg(points, maxGrade, probationThreshold, l) {
+  if (!points || points.length === 0) return '';
+  const w = 360;
+  const h = 165;
+  const padX = 28;
+  const padTop = 24;
+  const padBot = 30;
+  const chartW = w - padX * 2;
+  const chartH = h - padTop - padBot;
+  const safeMax = Math.max(1, maxGrade || 20);
+  const minVal = Math.max(0, Math.min(...points.map((p) => p.gpa), probationThreshold) - safeMax * 0.12);
+  const range = Math.max(1, safeMax - minVal);
+  const yFor = (val) => padTop + chartH * (1 - Math.max(0, Math.min(1, (val - minVal) / range)));
+
+  const coords = points.map((pt, idx) => {
+    const x = points.length === 1 ? padX + chartW / 2 : padX + (idx * chartW) / (points.length - 1);
+    return { x, y: yFor(pt.gpa), pt };
+  });
+
+  let linePath = `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`;
+  for (let i = 1; i < coords.length; i += 1) {
+    const p0 = coords[i - 1];
+    const p1 = coords[i];
+    const midX = ((p0.x + p1.x) / 2).toFixed(1);
+    linePath += ` C ${midX} ${p0.y.toFixed(1)}, ${midX} ${p1.y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+  }
+
+  const bottomY = (padTop + chartH).toFixed(1);
+  const areaPath = coords.length > 1
+    ? `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${bottomY} L ${coords[0].x.toFixed(1)} ${bottomY} Z`
+    : '';
+  const probY = yFor(probationThreshold);
+
+  return `
+    <div class="trend-chart-wrap">
+      <svg class="trend-svg" viewBox="0 0 ${w} ${h}" dir="ltr" role="img" aria-label="GPA Trend Chart">
+        <defs>
+          <linearGradient id="gpa-area-grad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--tertiary)" stop-opacity="0.34"></stop>
+            <stop offset="100%" stop-color="var(--tertiary)" stop-opacity="0.02"></stop>
+          </linearGradient>
+        </defs>
+        ${[0, 0.5, 1].map((frac) => {
+          const gy = (padTop + chartH * frac).toFixed(1);
+          return `<line x1="${padX}" y1="${gy}" x2="${w - padX}" y2="${gy}" stroke="var(--outline)" stroke-opacity="0.4" stroke-width="1" />`;
+        }).join('')}
+        ${probThresholdLine(probThresholdYData(probY, padTop, chartH, padX, w))}
+        ${areaPath ? `<path d="${areaPath}" fill="url(#gpa-area-grad)" />` : ''}
+        ${coords.length > 1 ? `<path d="${linePath}" fill="none" stroke="var(--tertiary)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />` : ''}
+        ${coords.map((c) => {
+          const shortTitle = c.pt.label.length > 10 ? `${c.pt.label.slice(0, 9)}…` : c.pt.label;
+          return `
+            <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="6" fill="var(--surface)" stroke="var(--tertiary)" stroke-width="2.5" />
+            <text x="${c.x.toFixed(1)}" y="${(c.y - 10).toFixed(1)}" text-anchor="middle" fill="var(--text)" font-size="11" font-weight="700">${esc(formatDigits(c.pt.gpa.toFixed(2), l))}</text>
+            <text x="${c.x.toFixed(1)}" y="${(h - 8).toFixed(1)}" text-anchor="middle" fill="var(--muted)" font-size="10">${esc(formatDigits(shortTitle, l))}</text>
+          `;
+        }).join('')}
+      </svg>
+    </div>
+  `;
+}
+
+function probThresholdYData(probY, padTop, chartH, padX, w) {
+  return { probY, padTop, chartH, padX, w };
+}
+
+function probThresholdLine({ probY, padTop, chartH, padX, w }) {
+  if (probY < padTop || probY > padTop + chartH) return '';
+  return `<line x1="${padX}" y1="${probY.toFixed(1)}" x2="${w - padX}" y2="${probY.toFixed(1)}" stroke="var(--error)" stroke-opacity="0.6" stroke-dasharray="4 4" stroke-width="1.2" />`;
+}
 
 function esc(value) {
   return String(value ?? '')
@@ -86,6 +225,10 @@ function applyThemeAndLocale() {
   else dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
 
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) {
+    themeMeta.setAttribute('content', dark ? '#090c12' : '#f4f7fc');
+  }
 }
 
 function navigate(route) {
@@ -232,16 +375,43 @@ function renderDashboard(root) {
 
   const cluster = intelligence.examClusterAlert;
   const pct = Math.max(0, Math.min(100, Math.round((intelligence.semesterProgressFraction || 0) * 100)));
+  const totalUnits = activeNonDropped.reduce((acc, x) => acc + x.units, 0);
+  const pendingTaskCount = tasks.filter((tk) => !tk.isDone).length;
 
   root.innerHTML = `
     <div class="stack">
+      <section class="card greeting-card">
+        <div class="greeting-body">
+          <div class="stack-sm">
+            <div class="row-wrap">
+              <span class="badge badge-tertiary">${esc(s.termStandingBadge)}</span>
+              ${intelligence.academicWeekNumber != null && intelligence.academicWeekParity ? `
+                <span class="badge badge-primary">${esc(s.dashboardWeekLabel)} ${esc(fmtNum(intelligence.academicWeekNumber))} • ${esc(intelligence.academicWeekParity === 'ODD' ? s.dashboardWeekOdd : s.dashboardWeekEven)}</span>
+              ` : ''}
+            </div>
+            <h2 class="greeting-title">${esc(timeGreeting(s))}</h2>
+            ${activeSem ? `
+              <p class="primary-text strong">${esc(fmtNum(activeSem.title))}</p>
+            ` : `
+              <p class="muted small">${esc(s.dashboardSemesterNone)}</p>
+            `}
+            <div class="row-wrap">
+              <span class="badge badge-neutral">${esc(fmtNum(tpl(s.coursesUnitsPill, { c: activeSemCourses.length, u: totalUnits })))}</span>
+              <span class="badge badge-primary">${esc(fmtNum(tpl(s.pendingTasksPill, { n: pendingTaskCount })))}</span>
+            </div>
+          </div>
+          ${activeSem ? renderCircularRingSvg(pct, `${fmtNum(pct)}٪`, s.dashboardProgressLabel, 'var(--tertiary)') : ''}
+        </div>
+      </section>
+
       ${showReminder ? `
         <section class="card banner-secondary">
-          <div class="card-header">
+          <div class="section-header">
+            ${iconBadge('💾', 'var(--secondary)')}
             <h3>${esc(s.backupBannerTitle)}</h3>
           </div>
-          <p class="muted">${esc(s.backupBannerDesc)}</p>
-          <div class="row-wrap">
+          <p class="muted" style="margin-top:8px">${esc(s.backupBannerDesc)}</p>
+          <div class="row-wrap" style="margin-top:10px">
             <button class="btn btn-primary" id="dash-backup-cta">${esc(s.backupBannerCta)}</button>
             <button class="btn btn-ghost" id="dash-backup-dismiss">${esc(s.backupBannerDismiss)}</button>
           </div>
@@ -250,13 +420,14 @@ function renderDashboard(root) {
 
       ${cluster ? `
         <section class="alert-error clickable" id="dash-cluster-alert">
-          <strong>${esc(s.dashboardExamClusterTitle)}</strong>
+          <strong>⚠️ ${esc(s.dashboardExamClusterTitle)}</strong>
           <p class="small">${esc(fmtNum(`${cluster.firstCourseName} / ${cluster.secondCourseName} (${cluster.hoursBetween} ${s.dashboardExamClusterHours})`)}</p>
         </section>
       ` : ''}
 
-      <section class="card hero-card">
-        <div class="card-header">
+      <section class="card hero-card stack-sm">
+        <div class="section-header">
+          ${iconBadge('🗓️', 'var(--primary)')}
           <h3>${esc(s.dashboardUpcomingTitle)}</h3>
         </div>
         ${upcomingExams.length === 0 && upcomingTasks.length === 0 ? `
@@ -268,7 +439,7 @@ function renderDashboard(root) {
               const course = activeCourseMap.get(exam.courseId);
               const seat = exam.seatNumber ? ` • ${s.dashboardSeatPrefix}: ${fmtNum(exam.seatNumber)}` : '';
               return `
-                <div class="subcard">
+                <div class="subcard accent-stripe" style="border-inline-start-color: var(--primary)">
                   <div class="row-wrap">
                     <span class="badge badge-primary">${esc(s.dashboardExamBadge)}</span>
                     <strong>${esc(fmtNum(`${course.name} — ${exam.title}`))}</strong>
@@ -282,7 +453,7 @@ function renderDashboard(root) {
               const prefix = course ? `${course.name} — ` : '';
               const due = task.deadline ? formatDate(task.deadline, l, c) : '-';
               return `
-                <div class="subcard">
+                <div class="subcard accent-stripe" style="border-inline-start-color: var(--tertiary)">
                   <div class="row-wrap">
                     <span class="badge badge-tertiary">${esc(s.dashboardTaskBadge)}</span>
                     <strong>${esc(fmtNum(prefix + task.title))}</strong>
@@ -293,19 +464,32 @@ function renderDashboard(root) {
             }).join('')}
           </div>
         `}
-        <button class="btn btn-tonal" id="dash-open-calendar">${esc(s.dashboardUpcomingCta)}</button>
+        <div>
+          <button class="btn btn-primary" id="dash-open-calendar">${esc(s.dashboardUpcomingCta)}</button>
+        </div>
       </section>
 
-      <section class="card">
+      <section class="card stack-sm">
         <div class="card-between">
-          <h3>${esc(s.dashboardTimelineTitle)}</h3>
+          <div class="section-header">
+            ${iconBadge('⚡', 'var(--tertiary)')}
+            <h3>${esc(s.dashboardTimelineTitle)}</h3>
+          </div>
           <button class="btn btn-ghost" id="dash-open-timeline-cal">${esc(s.dashboardUpcomingCta)}</button>
         </div>
         ${intelligence.smartTimeline.length === 0 ? `
           <p class="muted">${esc(s.dashboardTimelineEmpty)}</p>
         ` : `
-          <div class="stack-sm">
-            ${intelligence.smartTimeline.map((item) => {
+          <div class="timeline-list">
+            ${intelligence.smartTimeline.map((item, idx) => {
+              const isLast = idx === intelligence.smartTimeline.length - 1;
+              const accent = item.isOverdue
+                ? 'var(--error)'
+                : item.type === 'EXAM'
+                  ? 'var(--secondary)'
+                  : item.type === 'TASK'
+                    ? 'var(--tertiary)'
+                    : 'var(--primary)';
               const badgeLabel = item.type === 'CLASS'
                 ? s.dashboardTimelineClass
                 : item.type === 'EXAM'
@@ -330,17 +514,25 @@ function renderDashboard(root) {
               const locStr = item.location ? ` • ${fmtNum(item.location)}` : '';
               const seatStr = item.seatNumber ? ` • ${s.dashboardSeatPrefix}: ${fmtNum(item.seatNumber)}` : '';
               return `
-                <div class="subcard card-between">
-                  <div>
-                    <div class="row-wrap">
-                      <span class="badge ${badgeCls}">${esc(badgeLabel)}</span>
-                      <strong>${esc(fmtNum(titleText))}</strong>
-                    </div>
-                    <p class="muted small">${esc(dayStr)} • ${esc(timeStr)}${esc(locStr)}${esc(seatStr)}</p>
+                <div class="timeline-row">
+                  <div class="timeline-rail">
+                    <span class="timeline-dot" style="background:${accent}"></span>
+                    ${!isLast ? `<span class="timeline-line"></span>` : ''}
                   </div>
-                  ${item.type === 'TASK' && item.taskId ? `
-                    <button class="btn btn-ghost" data-tl-done="${esc(item.taskId)}">${esc(s.dashboardTimelineMarkDone)}</button>
-                  ` : ''}
+                  <div class="timeline-content">
+                    <div class="subcard accent-stripe card-between" style="border-inline-start-color:${accent}">
+                      <div>
+                        <div class="row-wrap">
+                          <span class="badge ${badgeCls}">${esc(badgeLabel)}</span>
+                          <strong>${esc(fmtNum(titleText))}</strong>
+                        </div>
+                        <p class="muted small">${esc(dayStr)} • ${esc(timeStr)}${esc(locStr)}${esc(seatStr)}</p>
+                      </div>
+                      ${item.type === 'TASK' && item.taskId ? `
+                        <button class="btn btn-tonal" data-tl-done="${esc(item.taskId)}">${esc(s.dashboardTimelineMarkDone)}</button>
+                      ` : ''}
+                    </div>
+                  </div>
                 </div>
               `;
             }).join('')}
@@ -348,9 +540,12 @@ function renderDashboard(root) {
         `}
       </section>
 
-      <section class="card">
+      <section class="card stack-sm">
         <div class="card-between">
-          <h3>${esc(s.dashboardTodayClassesTitle)}</h3>
+          <div class="section-header">
+            ${iconBadge('🕒', 'var(--primary)')}
+            <h3>${esc(s.dashboardTodayClassesTitle)}</h3>
+          </div>
           <button class="btn btn-ghost" id="dash-open-timetable">${esc(s.dashboardTodayClassesCta)}</button>
         </div>
         ${todayClasses.length === 0 ? `
@@ -359,15 +554,19 @@ function renderDashboard(root) {
           <div class="stack-sm">
             ${todayClasses.map((ss) => {
               const course = activeCourseMap.get(ss.courseId);
+              const accent = courseAccent(ss.courseId);
               const parityText = ss.weekType === 'ODD' ? s.parityOdd : ss.weekType === 'EVEN' ? s.parityEven : s.parityEvery;
               const loc = ss.location ? ` • ${fmtNum(ss.location)}` : '';
               return `
                 <div class="subcard card-between">
-                  <div>
-                    <strong>${esc(fmtNum(course.name))}</strong>
-                    <p class="muted small">${esc(parityText)}${esc(loc)}</p>
+                  <div class="row-wrap">
+                    <span class="dot-indicator" style="background:${accent}"></span>
+                    <div>
+                      <strong>${esc(fmtNum(course.name))}</strong>
+                      <p class="muted small">${esc(parityText)}${esc(loc)}</p>
+                    </div>
                   </div>
-                  <span class="primary-text strong">${esc(formatTimeOfDay(ss.startTime, l))} – ${esc(formatTimeOfDay(ss.endTime, l))}</span>
+                  <span class="badge badge-primary">${esc(formatTimeOfDay(ss.startTime, l))} – ${esc(formatTimeOfDay(ss.endTime, l))}</span>
                 </div>
               `;
             }).join('')}
@@ -375,30 +574,25 @@ function renderDashboard(root) {
         `}
       </section>
 
-      <section class="card clickable" id="dash-semester-card">
-        <div class="card-between">
+      <section class="card clickable stack-sm" id="dash-semester-card">
+        <div class="section-header">
+          ${iconBadge('🎓', 'var(--secondary)')}
           <h4>${esc(s.dashboardSemesterTitle)}</h4>
-          ${intelligence.academicWeekNumber != null && intelligence.academicWeekParity ? `
-            <span class="badge badge-primary">${esc(s.dashboardWeekLabel)} ${esc(fmtNum(intelligence.academicWeekNumber))} • ${esc(intelligence.academicWeekParity === 'ODD' ? s.dashboardWeekOdd : s.dashboardWeekEven)}</span>
-          ` : ''}
         </div>
         ${activeSem ? `
-          <p class="primary-text strong">${esc(fmtNum(activeSem.title))} • ${esc(fmtNum(activeSemCourses.length))} ${esc(s.navCourses)} • ${esc(fmtNum(activeNonDropped.reduce((acc, x) => acc + x.units, 0)))} ${esc(s.gpaUnits)}</p>
           <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
           <p class="muted small">${esc(s.dashboardProgressLabel)}: ${esc(fmtNum(pct))}٪</p>
-        ` : `
-          <p class="muted">${esc(s.dashboardSemesterNone)}</p>
-        `}
+        ` : ''}
         <p class="muted small">${esc(fmtNum(`${s.settingsRulePassing}: ${rules.passingGrade}/${rules.maxGrade} • ${s.settingsRuleProbation}: ${rules.probationThreshold} • ${s.settingsRuleMaxAbsences}: ${rules.maxAbsences}/${rules.totalSessionsPerCourse}`))}</p>
       </section>
 
       <section class="stack-sm">
         <h3>${esc(s.dashboardQuickTitle)}</h3>
         <div class="grid-2">
-          <button class="tile" data-quick="courses">${esc(s.navCourses)}</button>
-          <button class="tile" data-quick="gpa">${esc(s.navGpa)}</button>
-          <button class="tile" data-quick="timetable">${esc(s.navTimetable)}</button>
-          <button class="tile" data-quick="settings">${esc(s.navSettings)}</button>
+          <button class="tile" data-quick="courses">${iconBadge('📚', 'var(--primary)')}<span>${esc(s.navCourses)}</span></button>
+          <button class="tile" data-quick="gpa">${iconBadge('📊', 'var(--tertiary)')}<span>${esc(s.navGpa)}</span></button>
+          <button class="tile" data-quick="timetable">${iconBadge('🗓️', 'var(--secondary)')}<span>${esc(s.navTimetable)}</span></button>
+          <button class="tile" data-quick="settings">${iconBadge('⚙️', 'var(--muted)')}<span>${esc(s.navSettings)}</span></button>
         </div>
       </section>
     </div>
@@ -454,7 +648,10 @@ function renderTimetable(root) {
   root.innerHTML = `
     <div class="stack">
       <div class="card-between">
-        <p class="muted">${esc(s.timetableSubtitle)}</p>
+        <div class="row-wrap">
+          <p class="muted">${esc(s.timetableSubtitle)}</p>
+          <span class="badge badge-primary">${esc(fmtNum(tpl(s.timetableSessionsCount, { n: visibleSessions.length })))}</span>
+        </div>
         <button class="btn btn-primary" id="tt-add-session">+ ${esc(s.timetableAddSession)}</button>
       </div>
 
@@ -479,19 +676,30 @@ function renderTimetable(root) {
           <p class="muted">${esc(s.timetableEmpty)}</p>
         </div>
       ` : `
-        <div class="stack-sm">
-          ${visibleSessions.map((ss) => {
+        <div class="timeline-list">
+          ${visibleSessions.map((ss, idx) => {
+            const isLast = idx === visibleSessions.length - 1;
             const course = courseMap.get(ss.courseId);
+            const accent = courseAccent(ss.courseId);
             const parityText = ss.weekType === 'ODD' ? s.parityOdd : ss.weekType === 'EVEN' ? s.parityEven : s.parityEvery;
             return `
-              <div class="card card-between">
-                <div>
-                  <strong>${esc(fmtNum(course.name))}</strong>
-                  <p class="muted small">${esc(formatTimeOfDay(ss.startTime, l))} – ${esc(formatTimeOfDay(ss.endTime, l))} • ${esc(parityText)}${ss.location ? ` • ${esc(fmtNum(ss.location))}` : ''}</p>
+              <div class="timeline-row">
+                <div class="timetable-rail-time">${esc(formatTimeOfDay(ss.startTime, l))}</div>
+                <div class="timeline-rail">
+                  <span class="timeline-dot" style="background:${accent}"></span>
+                  ${!isLast ? `<span class="timeline-line"></span>` : ''}
                 </div>
-                <div class="row-wrap">
-                  <button class="btn btn-ghost" data-edit-session="${esc(ss.id)}">${esc(s.actionEdit)}</button>
-                  <button class="btn btn-danger-ghost" data-del-session="${esc(ss.id)}">${esc(s.actionDelete)}</button>
+                <div class="timeline-content">
+                  <div class="card accent-stripe card-between" style="border-inline-start-color:${accent}">
+                    <div>
+                      <strong>${esc(fmtNum(course.name))}</strong>
+                      <p class="muted small">${esc(formatTimeOfDay(ss.startTime, l))} – ${esc(formatTimeOfDay(ss.endTime, l))} • ${esc(parityText)}${ss.location ? ` • ${esc(fmtNum(ss.location))}` : ''}</p>
+                    </div>
+                    <div class="row-wrap">
+                      <button class="btn btn-ghost" data-edit-session="${esc(ss.id)}">${esc(s.actionEdit)}</button>
+                      <button class="btn btn-danger-ghost" data-del-session="${esc(ss.id)}">${esc(s.actionDelete)}</button>
+                    </div>
+                  </div>
                 </div>
               </div>
             `;
@@ -667,6 +875,19 @@ function renderCourses(root) {
   }
 
   const semCourses = store.getActiveCourses().filter((x) => x.semesterId === activeSem.id);
+  const nonDroppedCourses = semCourses.filter((x) => x.status !== 'DROPPED');
+  let totalPresent = 0;
+  let totalAbsent = 0;
+  let totalExcused = 0;
+  for (const cItem of nonDroppedCourses) {
+    const att = evaluateAttendance(allAttendance.filter((r) => r.courseId === cItem.id), rules);
+    totalPresent += att.presentCount;
+    totalAbsent += att.absentCount;
+    totalExcused += att.excusedCount;
+  }
+  const totalRecorded = totalPresent + totalAbsent + totalExcused;
+  const presentPct = totalRecorded > 0 ? Math.round(((totalPresent + totalExcused) * 100) / totalRecorded) : 100;
+
   const filtered = semCourses.filter((x) => {
     if (courseFilter === 'IN_PROGRESS') return x.status === 'IN_PROGRESS';
     if (courseFilter === 'PASSED') return x.status === 'PASSED';
@@ -690,6 +911,25 @@ function renderCourses(root) {
         </div>
       </section>
 
+      <section class="card card-between">
+        <div class="stack-sm">
+          <div class="section-header">
+            ${iconBadge('✔️', 'var(--tertiary)')}
+            <h4>${esc(s.attendanceOverviewTitle)}</h4>
+          </div>
+          ${totalRecorded === 0 ? `
+            <p class="muted small">${esc(s.attendanceNoRecords)}</p>
+          ` : `
+            <div class="stat-pills">
+              <div class="stat-item"><span class="stat-num tertiary-text">${esc(fmtNum(totalPresent))}</span><span class="muted small">${esc(s.attendancePresent)}</span></div>
+              <div class="stat-item"><span class="stat-num error-text">${esc(fmtNum(totalAbsent))}</span><span class="muted small">${esc(s.attendanceAbsent)}</span></div>
+              <div class="stat-item"><span class="stat-num primary-text">${esc(fmtNum(totalExcused))}</span><span class="muted small">${esc(s.attendanceExcused)}</span></div>
+            </div>
+          `}
+        </div>
+        ${renderCircularRingSvg(presentPct, `${fmtNum(presentPct)}٪`, s.attendancePercentLabel, presentPct >= 80 ? 'var(--tertiary)' : presentPct >= 65 ? '#fbbf24' : 'var(--error)', true)}
+      </section>
+
       <div class="chip-row">
         ${[
           ['ALL', s.coursesFilterAll],
@@ -708,10 +948,13 @@ function renderCourses(root) {
       ` : `
         <div class="stack-sm">
           ${filtered.map((course) => {
+            const accent = courseAccent(course.id);
             const att = evaluateAttendance(allAttendance.filter((r) => r.courseId === course.id), rules);
             const attBadgeClass = att.alertLevel === 'EXCEEDED' ? 'badge-error' : att.alertLevel === 'WARNING' ? 'badge-warn' : 'badge-neutral';
+            const absRatio = att.maxAbsences > 0 ? Math.min(100, Math.round((att.absentCount / att.maxAbsences) * 100)) : 0;
+            const barColor = att.alertLevel === 'EXCEEDED' ? 'var(--error)' : att.alertLevel === 'WARNING' ? '#fbbf24' : 'var(--tertiary)';
             return `
-              <div class="card stack-sm">
+              <div class="card accent-stripe stack-sm" style="border-inline-start-color:${accent}">
                 <div class="card-between">
                   <div>
                     <strong>${esc(fmtNum(course.name))}</strong>
@@ -721,6 +964,7 @@ function renderCourses(root) {
                   </div>
                   ${course.finalGrade != null ? `<span class="badge badge-primary">${esc(fmtNum(course.finalGrade))} / ${esc(fmtNum(rules.maxGrade))}</span>` : ''}
                 </div>
+                <div class="progress-track" style="height:5px"><div class="progress-fill" style="width:${absRatio}%;background:${barColor}"></div></div>
                 <div class="row-wrap">
                   <button class="badge ${attBadgeClass} clickable" data-att-course="${esc(course.id)}">
                     ${esc(s.attendanceTitle)}: ${esc(fmtNum(att.absentCount))}/${esc(fmtNum(att.maxAbsences))}
@@ -1040,6 +1284,7 @@ function openAttendanceModal(course) {
 
 function renderGpa(root) {
   const s = t();
+  const l = lang();
   const semesters = store.getActiveSemesters();
   const activeSem = store.getActiveSemester();
   const allCourses = store.getActiveCourses();
@@ -1052,6 +1297,9 @@ function renderGpa(root) {
     gradingRules: rules,
     hypotheticalGradesByCourseId: whatIfGrades,
   });
+
+  const trendPoints = buildTrendPoints(semesters, allCourses, rules, activeSem?.id || null, whatIfGrades);
+  const peakGpa = trendPoints.length > 0 ? Math.max(...trendPoints.map((p) => p.gpa)) : null;
 
   const inProgress = activeSem
     ? allCourses.filter((c) => c.semesterId === activeSem.id && c.status === 'IN_PROGRESS' && c.countInGpa && c.units > 0)
@@ -1069,7 +1317,7 @@ function renderGpa(root) {
         </section>
         <section class="card">
           <p class="muted small">${esc(s.gpaCumulativeLabel)}</p>
-          <p class="gpa-big">${esc(fmtGpa(overview.officialCumulative.gpa))}</p>
+          <p class="gpa-big tertiary-text">${esc(fmtGpa(overview.officialCumulative.gpa))}</p>
           <p class="muted small">${esc(fmtNum(overview.officialCumulative.gradedUnits))} ${esc(s.gpaUnits)}</p>
         </section>
       </div>
@@ -1082,13 +1330,31 @@ function renderGpa(root) {
 
       <section class="card stack-sm">
         <div class="card-between">
-          <h3>${esc(s.gpaWhatIfTitle)}</h3>
+          <div class="section-header">
+            ${iconBadge('📈', 'var(--tertiary)')}
+            <h3>${esc(s.gpaTrendTitle)}</h3>
+          </div>
+          <span id="gpa-trend-peak-badge" class="badge badge-tertiary ${peakGpa == null ? 'hidden' : ''}">${peakGpa != null ? esc(fmtNum(tpl(s.gpaTrendPeak, { v: peakGpa.toFixed(2) }))) : ''}</span>
+        </div>
+        <div id="gpa-trend-container">
+          ${trendPoints.length === 0
+            ? `<p class="muted small">${esc(s.gpaTrendEmpty)}</p>`
+            : renderGpaTrendSvg(trendPoints, rules.maxGrade, rules.probationThreshold, l)}
+        </div>
+      </section>
+
+      <section class="card stack-sm">
+        <div class="card-between">
+          <div class="section-header">
+            ${iconBadge('🎛️', 'var(--primary)')}
+            <h3>${esc(s.gpaWhatIfTitle)}</h3>
+          </div>
           <button class="btn btn-ghost" id="gpa-reset-sim">${esc(s.gpaWhatIfReset)}</button>
         </div>
         <p class="muted small">${esc(s.gpaWhatIfDesc)}</p>
         <div class="row-wrap">
           <span class="badge badge-primary">${esc(s.gpaPredictedSemester)}: <strong id="gpa-pred-sem">${esc(fmtGpa(overview.predictedSemester.gpa))}</strong></span>
-          <span class="badge badge-primary">${esc(s.gpaPredictedCumulative)}: <strong id="gpa-pred-cum">${esc(fmtGpa(overview.predictedCumulative.gpa))}</strong></span>
+          <span class="badge badge-tertiary">${esc(s.gpaPredictedCumulative)}: <strong id="gpa-pred-cum">${esc(fmtGpa(overview.predictedCumulative.gpa))}</strong></span>
         </div>
 
         ${inProgress.length === 0 ? `
@@ -1110,7 +1376,10 @@ function renderGpa(root) {
       </section>
 
       <section class="card stack-sm">
-        <h3>${esc(s.gpaTargetTitle)}</h3>
+        <div class="section-header">
+          ${iconBadge('🎯', 'var(--secondary)')}
+          <h3>${esc(s.gpaTargetTitle)}</h3>
+        </div>
         <p class="muted small">${esc(s.gpaTargetDesc)}</p>
         <div class="chip-row">
           ${[rules.probationThreshold, 15, 17, 18.5].filter((v, idx, arr) => v <= rules.maxGrade && arr.indexOf(v) === idx).map((preset) => `
@@ -1185,6 +1454,16 @@ function renderGpa(root) {
       const impact = updated.semesterImpactByCourseId[courseId];
       const impactStr = impact == null ? '' : ` • ${s.gpaImpact}: ${impact >= 0 ? '+' : ''}${fmtNum(impact.toFixed(2))}`;
       document.getElementById(`sim-val-${courseId}`).textContent = `${fmtNum(Number(whatIfGrades[courseId]).toFixed(2))} / ${fmtNum(rules.maxGrade)}${impactStr}`;
+
+      const nextPoints = buildTrendPoints(semesters, allCourses, rules, activeSem?.id || null, whatIfGrades);
+      const peakBadge = document.getElementById('gpa-trend-peak-badge');
+      const trendBox = document.getElementById('gpa-trend-container');
+      if (nextPoints.length > 0) {
+        const nextPeak = Math.max(...nextPoints.map((p) => p.gpa));
+        peakBadge.textContent = fmtNum(tpl(s.gpaTrendPeak, { v: nextPeak.toFixed(2) }));
+        peakBadge.classList.remove('hidden');
+        trendBox.innerHTML = renderGpaTrendSvg(nextPoints, rules.maxGrade, rules.probationThreshold, l);
+      }
     });
   });
 }
@@ -1243,7 +1522,7 @@ function renderExamsTab(container) {
       ${visible.length === 0 ? `
         <div class="card center-empty"><p class="muted">${esc(s.examsEmpty)}</p></div>
       ` : visible.map((e) => `
-        <div class="card card-between">
+        <div class="card accent-stripe card-between" style="border-inline-start-color:${courseAccent(e.courseId)}">
           <div>
             <div class="row-wrap">
               <span class="badge badge-primary">${esc(s.examTypes[e.type] || e.type)}</span>
@@ -1404,8 +1683,9 @@ function renderTasksTab(container) {
         <div class="card center-empty"><p class="muted">${esc(s.tasksEmpty)}</p></div>
       ` : visible.map((tk) => {
         const course = tk.courseId ? courseMap.get(tk.courseId) : null;
+        const accent = tk.isDone ? 'var(--tertiary)' : tk.courseId ? courseAccent(tk.courseId) : 'var(--primary)';
         return `
-          <div class="card card-between">
+          <div class="card accent-stripe card-between" style="border-inline-start-color:${accent}">
             <label class="checkbox-row flex-1">
               <input type="checkbox" data-toggle-task="${esc(tk.id)}" ${tk.isDone ? 'checked' : ''} />
               <div>
@@ -1513,39 +1793,75 @@ function renderNotesTab(container) {
   container.innerHTML = `
     <div class="stack-sm">
       <div class="card-between">
-        <span class="muted small">${esc(fmtNum(notes.length))}</span>
+        <span class="badge badge-neutral" id="notes-count-badge">${esc(fmtNum(notes.length))}</span>
         <button class="btn btn-primary" id="cal-add-note">+ ${esc(s.addNote)}</button>
       </div>
-      ${notes.length === 0 ? `
-        <div class="card center-empty"><p class="muted">${esc(s.notesEmpty)}</p></div>
-      ` : notes.map((n) => `
-        <div class="card stack-sm">
-          <div class="card-between">
-            <div>
-              <strong>${esc(fmtNum(n.title))}</strong>
-              ${n.courseId && courseMap.has(n.courseId) ? `<span class="badge badge-neutral">${esc(fmtNum(courseMap.get(n.courseId).name))}</span>` : ''}
-            </div>
-            <div class="row-wrap">
-              <button class="btn btn-ghost" data-edit-note="${esc(n.id)}">${esc(s.actionEdit)}</button>
-              <button class="btn btn-danger-ghost" data-del-note="${esc(n.id)}">${esc(s.actionDelete)}</button>
-            </div>
-          </div>
-          ${n.content ? `<p class="muted small pre-wrap">${esc(n.content)}</p>` : ''}
-        </div>
-      `).join('')}
+      ${notes.length > 0 ? `
+        <input type="search" id="notes-search-input" class="search-box" value="${esc(noteSearchQuery)}" placeholder="${esc(s.notesSearchPlaceholder)}" aria-label="${esc(s.notesSearchPlaceholder)}" />
+      ` : ''}
+      <div id="notes-list-container" class="stack-sm"></div>
     </div>
   `;
 
-  document.getElementById('cal-add-note').addEventListener('click', () => openNoteModal(null, courses));
-  container.querySelectorAll('[data-edit-note]').forEach((btn) => {
-    btn.addEventListener('click', () => openNoteModal(notes.find((x) => x.id === btn.getAttribute('data-edit-note')), courses));
-  });
-  container.querySelectorAll('[data-del-note]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      store.deleteNote(btn.getAttribute('data-del-note'));
-      render();
+  const paintNotes = () => {
+    const q = noteSearchQuery.trim().toLowerCase();
+    const filteredNotes = !q
+      ? notes
+      : notes.filter((n) => {
+          const courseName = n.courseId && courseMap.has(n.courseId) ? courseMap.get(n.courseId).name : '';
+          return (
+            n.title.toLowerCase().includes(q) ||
+            (n.content || '').toLowerCase().includes(q) ||
+            courseName.toLowerCase().includes(q)
+          );
+        });
+    const listBox = document.getElementById('notes-list-container');
+    const countBadge = document.getElementById('notes-count-badge');
+    if (countBadge) countBadge.textContent = fmtNum(filteredNotes.length);
+
+    if (notes.length === 0) {
+      listBox.innerHTML = `<div class="card center-empty"><p class="muted">${esc(s.notesEmpty)}</p></div>`;
+    } else if (filteredNotes.length === 0) {
+      listBox.innerHTML = `<div class="card center-empty"><p class="muted">${esc(s.notesSearchEmpty)}</p></div>`;
+    } else {
+      listBox.innerHTML = filteredNotes.map((n) => {
+        const accent = n.courseId ? courseAccent(n.courseId) : 'var(--secondary)';
+        return `
+          <div class="card accent-stripe stack-sm" style="border-inline-start-color:${accent}">
+            <div class="card-between">
+              <div class="row-wrap">
+                <strong>${esc(fmtNum(n.title))}</strong>
+                ${n.courseId && courseMap.has(n.courseId) ? `<span class="badge badge-neutral">${esc(fmtNum(courseMap.get(n.courseId).name))}</span>` : ''}
+              </div>
+              <div class="row-wrap">
+                <button class="btn btn-ghost" data-edit-note="${esc(n.id)}">${esc(s.actionEdit)}</button>
+                <button class="btn btn-danger-ghost" data-del-note="${esc(n.id)}">${esc(s.actionDelete)}</button>
+              </div>
+            </div>
+            ${n.content ? `<p class="muted small pre-wrap">${esc(n.content)}</p>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    listBox.querySelectorAll('[data-edit-note]').forEach((btn) => {
+      btn.addEventListener('click', () => openNoteModal(notes.find((x) => x.id === btn.getAttribute('data-edit-note')), courses));
     });
+    listBox.querySelectorAll('[data-del-note]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        store.deleteNote(btn.getAttribute('data-del-note'));
+        render();
+      });
+    });
+  };
+
+  paintNotes();
+
+  document.getElementById('notes-search-input')?.addEventListener('input', (ev) => {
+    noteSearchQuery = ev.target.value;
+    paintNotes();
   });
+  document.getElementById('cal-add-note').addEventListener('click', () => openNoteModal(null, courses));
 }
 
 function openNoteModal(existing, courses) {
@@ -1603,7 +1919,10 @@ function renderSettings(root) {
   root.innerHTML = `
     <div class="stack">
       <section class="card stack-sm">
-        <h3 class="primary-text">${esc(s.settingsAppearance)}</h3>
+        <div class="section-header">
+          ${iconBadge('🎨', 'var(--primary)')}
+          <h3 class="primary-text">${esc(s.settingsAppearance)}</h3>
+        </div>
         <p class="small strong">${esc(s.settingsLanguage)}</p>
         <div class="chip-row">
           <button class="chip ${prefs.language === 'PERSIAN' ? 'selected' : ''}" data-lang="PERSIAN">فارسی (راست‌به‌چپ)</button>
@@ -1623,7 +1942,10 @@ function renderSettings(root) {
       </section>
 
       <section class="card stack-sm">
-        <h3>${esc(s.settingsRules)}</h3>
+        <div class="section-header">
+          ${iconBadge('🎓', 'var(--secondary)')}
+          <h3>${esc(s.settingsRules)}</h3>
+        </div>
         <div class="grid-2">
           <label class="field">
             <span>${esc(s.settingsRulePassing)}</span>
@@ -1663,7 +1985,10 @@ function renderSettings(root) {
       </section>
 
       <section class="card stack-sm">
-        <h3>${esc(s.settingsBackup)}</h3>
+        <div class="section-header">
+          ${iconBadge('💾', 'var(--tertiary)')}
+          <h3>${esc(s.settingsBackup)}</h3>
+        </div>
         <p class="muted small">${esc(s.settingsBackupDesc)}</p>
         <p class="primary-text small strong">${esc(lastBackupText)}</p>
         ${backupFeedback ? `<p class="${backupFeedback.error ? 'error-text' : 'primary-text'} small">${esc(backupFeedback.text)}</p>` : ''}

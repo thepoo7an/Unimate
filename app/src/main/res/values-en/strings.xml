@@ -373,4 +373,25 @@
     <string name="dashboard_timeline_overdue_badge">Overdue</string>
     <string name="dashboard_timeline_today_prefix">Today</string>
     <string name="dashboard_timeline_mark_done">Mark done</string>
+
+    <!-- UI/UX Overhaul -->
+    <string name="dashboard_greeting_morning">Good morning</string>
+    <string name="dashboard_greeting_afternoon">Good afternoon</string>
+    <string name="dashboard_greeting_evening">Good evening</string>
+    <string name="dashboard_greeting_night">Good night</string>
+    <string name="dashboard_term_overview_badge">Term Standing</string>
+    <string name="dashboard_courses_units_pill">%1$s courses • %2$s units</string>
+    <string name="dashboard_pending_tasks_pill">%1$s pending tasks</string>
+    <string name="courses_attendance_overview_title">Overall Attendance</string>
+    <string name="courses_attendance_present_label">Present</string>
+    <string name="courses_attendance_absent_label">Absent</string>
+    <string name="courses_attendance_excused_label">Excused</string>
+    <string name="courses_attendance_percent_present">Present</string>
+    <string name="courses_attendance_no_records">Log attendance in any course to view semester stats</string>
+    <string name="gpa_trend_title">Semester-wise GPA Trend</string>
+    <string name="gpa_trend_peak_badge">Peak: %1$s</string>
+    <string name="gpa_trend_empty">Add graded courses across semesters to chart your GPA trend.</string>
+    <string name="timetable_day_sessions_count">%1$s classes</string>
+    <string name="notes_search_placeholder">Search notes by title, content, or course…</string>
+    <string name="notes_search_empty">No study notes match your search query.</string>
 </resources>

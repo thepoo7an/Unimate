@@ -5,37 +5,43 @@ import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Assignment
+import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Assignment
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.EventNote
 import androidx.compose.material.icons.outlined.EventSeat
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -48,6 +54,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
@@ -78,6 +85,7 @@ import com.thepoo7an.unimate.domain.model.StudyNote
 import com.thepoo7an.unimate.domain.model.StudyTask
 import com.thepoo7an.unimate.presentation.components.UniMateEmptyStateCard
 import com.thepoo7an.unimate.presentation.navigation.AppShellUiState
+import com.thepoo7an.unimate.presentation.theme.CourseAccentColors
 import com.thepoo7an.unimate.presentation.util.JalaliDateFormatter
 import com.thepoo7an.unimate.presentation.util.PersianDigits
 import java.time.Instant
@@ -195,7 +203,7 @@ fun CalendarTasksScreen(
                     if (state.exams.isEmpty()) {
                         item {
                             UniMateEmptyStateCard(
-                                icon = Icons.Outlined.EventNote,
+                                icon = Icons.AutoMirrored.Outlined.EventNote,
                                 title = stringResource(R.string.calendar_empty_exams_title),
                                 description = stringResource(R.string.calendar_empty_exams_desc),
                                 modifier = Modifier
@@ -295,7 +303,7 @@ fun CalendarTasksScreen(
                     if (state.tasks.isEmpty()) {
                         item {
                             UniMateEmptyStateCard(
-                                icon = Icons.Outlined.Assignment,
+                                icon = Icons.AutoMirrored.Outlined.Assignment,
                                 title = stringResource(R.string.calendar_empty_tasks_title),
                                 description = stringResource(R.string.calendar_empty_tasks_desc),
                                 modifier = Modifier
@@ -324,12 +332,48 @@ fun CalendarTasksScreen(
                 }
 
                 CalendarSection.NOTES -> {
+                    if (state.totalNoteCount > 0) {
+                        item(key = "notes_search_bar") {
+                            OutlinedTextField(
+                                value = state.noteSearchQuery,
+                                onValueChange = viewModel::updateNoteSearchQuery,
+                                placeholder = { Text(stringResource(R.string.notes_search_placeholder)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Search,
+                                        contentDescription = null
+                                    )
+                                },
+                                trailingIcon = {
+                                    if (state.noteSearchQuery.isNotEmpty()) {
+                                        IconButton(onClick = { viewModel.updateNoteSearchQuery("") }) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Close,
+                                                contentDescription = stringResource(R.string.action_cancel)
+                                            )
+                                        }
+                                    }
+                                },
+                                singleLine = true,
+                                shape = MaterialTheme.shapes.large,
+                                modifier = Modifier
+                                    .widthIn(max = 720.dp)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                                    .testTag("calendar_notes_search_input")
+                            )
+                        }
+                    }
+
                     if (state.notes.isEmpty()) {
                         item {
+                            val isSearchEmpty = state.noteSearchQuery.isNotBlank() && state.totalNoteCount > 0
                             UniMateEmptyStateCard(
-                                icon = Icons.Outlined.Description,
-                                title = stringResource(R.string.calendar_empty_notes_title),
-                                description = stringResource(R.string.calendar_empty_notes_desc),
+                                icon = if (isSearchEmpty) Icons.Outlined.Search else Icons.Outlined.Description,
+                                title = stringResource(
+                                    if (isSearchEmpty) R.string.notes_search_empty else R.string.calendar_empty_notes_title
+                                ),
+                                description = if (isSearchEmpty) "" else stringResource(R.string.calendar_empty_notes_desc),
                                 modifier = Modifier
                                     .widthIn(max = 720.dp)
                                     .padding(horizontal = 16.dp)
@@ -620,6 +664,8 @@ private fun ExamCard(
     )
     val timeFormatted = JalaliDateFormatter.formatTimeOfDay(assessment.startTime, shellState.language)
 
+    val examAccent = CourseAccentColors.accentFor(item.course.id, MaterialTheme.colorScheme)
+
     OutlinedCard(
         onClick = onEdit,
         shape = MaterialTheme.shapes.large,
@@ -629,10 +675,23 @@ private fun ExamCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
         modifier = modifier.testTag("exam_card_${assessment.id}")
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
         ) {
+            Box(
+                modifier = Modifier
+                    .width(5.dp)
+                    .fillMaxHeight()
+                    .background(examAccent)
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -805,6 +864,7 @@ private fun ExamCard(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -994,6 +1054,13 @@ private fun TaskCard(
     modifier: Modifier = Modifier
 ) {
     val task = item.task
+    val taskAccent = if (task.isDone) {
+        MaterialTheme.colorScheme.tertiary
+    } else {
+        item.course?.let { CourseAccentColors.accentFor(it.id, MaterialTheme.colorScheme) }
+            ?: CourseAccentColors.warningAccent(MaterialTheme.colorScheme)
+    }
+
     OutlinedCard(
         onClick = onEdit,
         shape = MaterialTheme.shapes.large,
@@ -1007,10 +1074,23 @@ private fun TaskCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
         modifier = modifier.testTag("task_card_${task.id}")
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
         ) {
+            Box(
+                modifier = Modifier
+                    .width(5.dp)
+                    .fillMaxHeight()
+                    .background(taskAccent)
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1172,6 +1252,7 @@ private fun TaskCard(
                     }
                 }
             }
+        }
         }
     }
 }

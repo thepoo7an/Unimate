@@ -36,6 +36,14 @@ enum class CourseFilter(@param:StringRes val labelRes: Int) {
     OTHER(R.string.courses_filter_other)
 }
 
+data class OverallAttendanceSummary(
+    val presentCount: Int = 0,
+    val absentCount: Int = 0,
+    val excusedCount: Int = 0,
+    val recordedSessions: Int = 0,
+    val presentPercentage: Int = 0
+)
+
 sealed interface CoursesUiState {
     data class Ready(
         val semesters: List<Semester> = emptyList(),
@@ -46,6 +54,7 @@ sealed interface CoursesUiState {
         val totalCourseCount: Int = 0,
         val totalUnits: Int = 0,
         val attendanceByCourse: Map<String, CourseAttendanceSummary> = emptyMap(),
+        val overallAttendance: OverallAttendanceSummary = OverallAttendanceSummary(),
         val recordsByCourse: Map<String, List<AttendanceRecord>> = emptyMap(),
         val gradingRules: GradingRules = GradingRules()
     ) : CoursesUiState
@@ -110,6 +119,25 @@ class CoursesViewModel @Inject constructor(
             course.id to evaluateAttendance(records, prefs.gradingRules)
         }
 
+        val activeNonDroppedIds = courses.filter { it.status != CourseStatus.DROPPED }.map { it.id }.toSet()
+        var totalPresent = 0
+        var totalAbsent = 0
+        var totalExcused = 0
+        activeNonDroppedIds.forEach { id ->
+            val s = summaries[id]
+            if (s != null) {
+                totalPresent += s.presentCount
+                totalAbsent += s.absentCount
+                totalExcused += s.excusedCount
+            }
+        }
+        val totalRecorded = totalPresent + totalAbsent + totalExcused
+        val presentPct = if (totalRecorded > 0) {
+            (((totalPresent + totalExcused) * 100f) / totalRecorded.toFloat()).toInt().coerceIn(0, 100)
+        } else {
+            100
+        }
+
         CoursesUiState.Ready(
             semesters = semesters,
             selectedSemester = selectedSemester,
@@ -119,6 +147,13 @@ class CoursesViewModel @Inject constructor(
             totalCourseCount = courses.size,
             totalUnits = activeUnits,
             attendanceByCourse = summaries,
+            overallAttendance = OverallAttendanceSummary(
+                presentCount = totalPresent,
+                absentCount = totalAbsent,
+                excusedCount = totalExcused,
+                recordedSessions = totalRecorded,
+                presentPercentage = presentPct
+            ),
             recordsByCourse = groupedRecords,
             gradingRules = prefs.gradingRules
         )

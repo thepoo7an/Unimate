@@ -64,10 +64,12 @@ sealed interface CalendarTasksUiState {
         val selectedSection: CalendarSection = CalendarSection.EXAMS,
         val selectedExamFilter: ExamFilter = ExamFilter.ALL,
         val selectedTaskFilter: TaskFilter = TaskFilter.ALL,
+        val noteSearchQuery: String = "",
         val availableCourses: List<Course> = emptyList(),
         val exams: List<ExamItem> = emptyList(),
         val tasks: List<TaskItem> = emptyList(),
-        val notes: List<StudyNoteItem> = emptyList()
+        val notes: List<StudyNoteItem> = emptyList(),
+        val totalNoteCount: Int = 0
     ) : CalendarTasksUiState
 }
 
@@ -84,6 +86,7 @@ class CalendarTasksViewModel @Inject constructor(
     private val selectedSection = MutableStateFlow(CalendarSection.EXAMS)
     private val selectedExamFilter = MutableStateFlow(ExamFilter.ALL)
     private val selectedTaskFilter = MutableStateFlow(TaskFilter.ALL)
+    private val noteSearchQuery = MutableStateFlow("")
 
     private data class CalendarDataSnapshot(
         val availableCourses: List<Course>,
@@ -134,8 +137,9 @@ class CalendarTasksViewModel @Inject constructor(
         baseDataFlow,
         selectedSection,
         selectedExamFilter,
-        selectedTaskFilter
-    ) { snapshot, section, examFilter, taskFilter ->
+        selectedTaskFilter,
+        noteSearchQuery
+    ) { snapshot, section, examFilter, taskFilter, query ->
         val todayStart = JalaliDateFormatter.startOfDayMillis(System.currentTimeMillis())
         val filteredExams = when (examFilter) {
             ExamFilter.ALL -> snapshot.exams
@@ -147,15 +151,27 @@ class CalendarTasksViewModel @Inject constructor(
             TaskFilter.PENDING -> snapshot.tasks.filter { !it.task.isDone }
             TaskFilter.DONE -> snapshot.tasks.filter { it.task.isDone }
         }
+        val normalizedQuery = query.trim().lowercase()
+        val filteredNotes = if (normalizedQuery.isEmpty()) {
+            snapshot.notes
+        } else {
+            snapshot.notes.filter { item ->
+                item.note.title.lowercase().contains(normalizedQuery) ||
+                    item.note.content.lowercase().contains(normalizedQuery) ||
+                    (item.course?.name?.lowercase()?.contains(normalizedQuery) == true)
+            }
+        }
 
         CalendarTasksUiState.Ready(
             selectedSection = section,
             selectedExamFilter = examFilter,
             selectedTaskFilter = taskFilter,
+            noteSearchQuery = query,
             availableCourses = snapshot.availableCourses,
             exams = filteredExams,
             tasks = filteredTasks,
-            notes = snapshot.notes
+            notes = filteredNotes,
+            totalNoteCount = snapshot.notes.size
         )
     }.stateIn(
         scope = viewModelScope,
@@ -173,6 +189,10 @@ class CalendarTasksViewModel @Inject constructor(
 
     fun selectTaskFilter(filter: TaskFilter) {
         selectedTaskFilter.value = filter
+    }
+
+    fun updateNoteSearchQuery(query: String) {
+        noteSearchQuery.value = query
     }
 
     fun saveAssessment(

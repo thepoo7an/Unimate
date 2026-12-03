@@ -13,6 +13,7 @@ import com.thepoo7an.unimate.domain.usecase.CalculateGpaUseCase
 import com.thepoo7an.unimate.domain.usecase.GpaCalculationSummary
 import com.thepoo7an.unimate.domain.usecase.TargetGpaResult
 import com.thepoo7an.unimate.domain.usecase.TargetGpaStatus
+import com.thepoo7an.unimate.presentation.components.GpaTrendPoint
 import com.thepoo7an.unimate.presentation.util.PersianDigits
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +41,7 @@ sealed interface GpaUiState {
         val officialCumulative: GpaCalculationSummary = GpaCalculationSummary(null, 0, 0, false),
         val predictedSemester: GpaCalculationSummary = GpaCalculationSummary(null, 0, 0, false),
         val predictedCumulative: GpaCalculationSummary = GpaCalculationSummary(null, 0, 0, false),
+        val semesterTrendPoints: List<GpaTrendPoint> = emptyList(),
         val hasActiveSimulation: Boolean = false,
         val targetGpaInput: String = "",
         val targetGpaResult: TargetGpaResult? = null,
@@ -132,6 +134,22 @@ class GpaViewModel @Inject constructor(
             )
         }
 
+        val trendPoints = semesters
+            .filter { it.deletedAt == null }
+            .sortedBy { it.startDate }
+            .mapNotNull { sem ->
+                val semCourses = allCourses.filter { it.semesterId == sem.id && it.deletedAt == null }
+                val simForSem = if (sem.id == selectedSemester?.id) clampedSimGrades else emptyMap()
+                val summary = calculateGpa.calculateSemesterGpa(semCourses, prefs.gradingRules, simForSem)
+                summary.gpa?.let { gpaValue ->
+                    GpaTrendPoint(
+                        semesterId = sem.id,
+                        label = sem.title,
+                        gpa = gpaValue
+                    )
+                }
+            }
+
         GpaUiState.Ready(
             semesters = semesters,
             selectedSemester = selectedSemester,
@@ -141,6 +159,7 @@ class GpaViewModel @Inject constructor(
             officialCumulative = overview.officialCumulative,
             predictedSemester = overview.predictedSemester,
             predictedCumulative = overview.predictedCumulative,
+            semesterTrendPoints = trendPoints,
             hasActiveSimulation = hasSimulation,
             targetGpaInput = rawTargetInput,
             targetGpaResult = targetResult,

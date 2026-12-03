@@ -152,6 +152,17 @@ fun GpaScreen(
             }
         }
 
+        if (state.semesters.isNotEmpty()) {
+            item(key = "gpa_trend_chart") {
+                GpaTrendChartCard(
+                    points = state.semesterTrendPoints,
+                    gradingRules = rules,
+                    language = shellState.language,
+                    modifier = Modifier.widthIn(max = 720.dp)
+                )
+            }
+        }
+
         if (showProbationWarning && activeSemesterGpa != null) {
             item {
                 Card(
@@ -600,7 +611,7 @@ private fun GpaMetricCard(
             containerColor = if (isAlert) {
                 MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
             } else {
-                MaterialTheme.colorScheme.surface
+                MaterialTheme.colorScheme.surfaceContainerLow
             }
         ),
         border = BorderStroke(
@@ -608,7 +619,7 @@ private fun GpaMetricCard(
             color = if (isAlert) {
                 MaterialTheme.colorScheme.error.copy(alpha = 0.6f)
             } else {
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
             }
         ),
         modifier = modifier.testTag(testTag)
@@ -622,6 +633,7 @@ private fun GpaMetricCard(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
@@ -630,11 +642,17 @@ private fun GpaMetricCard(
                 fontWeight = FontWeight.Bold,
                 color = if (isAlert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
             )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Surface(
+                shape = MaterialTheme.shapes.extraSmall,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh
+            ) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                )
+            }
         }
     }
 }

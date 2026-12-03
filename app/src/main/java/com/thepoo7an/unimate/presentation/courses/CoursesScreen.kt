@@ -1,29 +1,34 @@
 package com.thepoo7an.unimate.presentation.courses
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.EventAvailable
-import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Tune
@@ -36,6 +41,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
@@ -49,6 +55,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -63,8 +71,11 @@ import com.thepoo7an.unimate.domain.model.CourseType
 import com.thepoo7an.unimate.domain.model.Semester
 import com.thepoo7an.unimate.domain.usecase.AttendanceAlertLevel
 import com.thepoo7an.unimate.domain.usecase.CourseAttendanceSummary
+import com.thepoo7an.unimate.presentation.components.CircularProgressRing
+import com.thepoo7an.unimate.presentation.components.TintedIconBadge
 import com.thepoo7an.unimate.presentation.components.UniMateEmptyStateCard
 import com.thepoo7an.unimate.presentation.navigation.AppShellUiState
+import com.thepoo7an.unimate.presentation.theme.CourseAccentColors
 import com.thepoo7an.unimate.presentation.util.JalaliDateFormatter
 import com.thepoo7an.unimate.presentation.util.PersianDigits
 
@@ -138,6 +149,19 @@ fun CoursesScreen(
                     )
                 }
 
+                if (state.courses.isNotEmpty()) {
+                    item(key = "overall_attendance_card") {
+                        OverallAttendanceOverviewCard(
+                            summary = state.overallAttendance,
+                            shellState = shellState,
+                            modifier = Modifier
+                                .widthIn(max = 720.dp)
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                        )
+                    }
+                }
+
                 if (state.semesters.size > 1) {
                     item {
                         LazyRow(
@@ -194,7 +218,7 @@ fun CoursesScreen(
                     item {
                         val filterLabel = stringResource(state.selectedFilter.labelRes)
                         UniMateEmptyStateCard(
-                            icon = Icons.Outlined.MenuBook,
+                            icon = Icons.AutoMirrored.Outlined.MenuBook,
                             title = stringResource(R.string.courses_empty_title, filterLabel),
                             description = stringResource(R.string.courses_empty_desc),
                             modifier = Modifier
@@ -420,6 +444,120 @@ fun CoursesScreen(
 }
 
 @Composable
+private fun OverallAttendanceOverviewCard(
+    summary: OverallAttendanceSummary,
+    shellState: AppShellUiState.Ready,
+    modifier: Modifier = Modifier
+) {
+    val ringColor = when {
+        summary.recordedSessions == 0 -> MaterialTheme.colorScheme.primary
+        summary.presentPercentage >= 80 -> MaterialTheme.colorScheme.tertiary
+        summary.presentPercentage >= 65 -> CourseAccentColors.warningAccent(MaterialTheme.colorScheme)
+        else -> MaterialTheme.colorScheme.error
+    }
+
+    OutlinedCard(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+        modifier = modifier.testTag("courses_attendance_overview_card")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CircularProgressRing(
+                progress = summary.presentPercentage / 100f,
+                centerValue = "${PersianDigits.formatNumber(summary.presentPercentage, shellState.language)}٪",
+                centerLabel = stringResource(R.string.courses_attendance_percent_present),
+                accentColor = ringColor,
+                ringSize = 78.dp,
+                strokeWidth = 8.dp
+            )
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.courses_attendance_overview_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                if (summary.recordedSessions == 0) {
+                    Text(
+                        text = stringResource(R.string.courses_attendance_no_records),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        AttendanceStatRow(
+                            label = stringResource(R.string.courses_attendance_present_label),
+                            count = PersianDigits.formatNumber(summary.presentCount, shellState.language),
+                            dotColor = MaterialTheme.colorScheme.tertiary
+                        )
+                        AttendanceStatRow(
+                            label = stringResource(R.string.courses_attendance_absent_label),
+                            count = PersianDigits.formatNumber(summary.absentCount, shellState.language),
+                            dotColor = MaterialTheme.colorScheme.error
+                        )
+                        AttendanceStatRow(
+                            label = stringResource(R.string.courses_attendance_excused_label),
+                            count = PersianDigits.formatNumber(summary.excusedCount, shellState.language),
+                            dotColor = CourseAccentColors.warningAccent(MaterialTheme.colorScheme)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AttendanceStatRow(
+    label: String,
+    count: String,
+    dotColor: Color
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Text(
+            text = count,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+@Composable
 private fun SemesterHeaderCard(
     semester: Semester,
     totalCourses: Int,
@@ -450,9 +588,8 @@ private fun SemesterHeaderCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.School,
-                        contentDescription = null,
+                    TintedIconBadge(
+                        icon = Icons.Outlined.School,
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -545,6 +682,7 @@ private fun CourseListCard(
         CourseType.THEORY -> R.string.course_type_theory
         CourseType.PRACTICAL -> R.string.course_type_practical
     }
+    val courseAccent = CourseAccentColors.accentFor(course.id, MaterialTheme.colorScheme)
 
     OutlinedCard(
         onClick = onEdit,
@@ -555,191 +693,232 @@ private fun CourseListCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
         modifier = modifier.testTag("course_card_${course.id}")
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
+            Box(
+                modifier = Modifier
+                    .width(5.dp)
+                    .fillMaxHeight()
+                    .background(courseAccent)
+            )
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        if (course.code.isNotBlank()) {
-                            Surface(
-                                shape = MaterialTheme.shapes.small,
-                                color = MaterialTheme.colorScheme.secondaryContainer
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (course.code.isNotBlank()) {
+                                Surface(
+                                    shape = MaterialTheme.shapes.small,
+                                    color = courseAccent.copy(alpha = 0.15f)
+                                ) {
+                                    Text(
+                                        text = PersianDigits.format(course.code, shellState.language),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = courseAccent,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = PersianDigits.format(course.name, shellState.language),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+
+                        if (course.instructor.isNotBlank()) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Person,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
                                 Text(
-                                    text = PersianDigits.format(course.code, shellState.language),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    text = stringResource(
+                                        R.string.course_instructor_prefix,
+                                        PersianDigits.format(course.instructor, shellState.language)
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
-                        Text(
-                            text = PersianDigits.format(course.name, shellState.language),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
                     }
 
-                    if (course.instructor.isNotBlank()) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(
+                            onClick = onEdit,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("course_edit_${course.id}")
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Person,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp)
+                                imageVector = Icons.Outlined.Edit,
+                                contentDescription = stringResource(R.string.cd_edit_item)
                             )
-                            Text(
-                                text = stringResource(
-                                    R.string.course_instructor_prefix,
-                                    PersianDigits.format(course.instructor, shellState.language)
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        IconButton(
+                            onClick = onDelete,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("course_delete_${course.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Delete,
+                                contentDescription = stringResource(R.string.cd_delete_item),
+                                tint = MaterialTheme.colorScheme.error
                             )
                         }
                     }
                 }
 
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onEdit,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("course_edit_${course.id}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Edit,
-                            contentDescription = stringResource(R.string.cd_edit_item)
-                        )
-                    }
-                    IconButton(
-                        onClick = onDelete,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .testTag("course_delete_${course.id}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Delete,
-                            contentDescription = stringResource(R.string.cd_delete_item),
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-            }
-
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                CourseBadgeChip(
-                    text = stringResource(
-                        R.string.course_units_badge,
-                        PersianDigits.formatNumber(course.units, shellState.language)
-                    ),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                )
-                CourseBadgeChip(
-                    text = stringResource(typeLabelRes),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                )
-                CourseBadgeChip(
-                    text = stringResource(statusLabelRes),
-                    containerColor = when (course.status) {
-                        CourseStatus.PASSED -> MaterialTheme.colorScheme.primaryContainer
-                        CourseStatus.FAILED -> MaterialTheme.colorScheme.errorContainer
-                        CourseStatus.IN_PROGRESS -> MaterialTheme.colorScheme.tertiaryContainer
-                        CourseStatus.DROPPED -> MaterialTheme.colorScheme.surfaceContainerHighest
-                    },
-                    contentColor = when (course.status) {
-                        CourseStatus.PASSED -> MaterialTheme.colorScheme.onPrimaryContainer
-                        CourseStatus.FAILED -> MaterialTheme.colorScheme.onErrorContainer
-                        CourseStatus.IN_PROGRESS -> MaterialTheme.colorScheme.onTertiaryContainer
-                        CourseStatus.DROPPED -> MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-                )
-                course.finalGrade?.let { grade ->
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     CourseBadgeChip(
                         text = stringResource(
-                            R.string.course_grade_badge,
-                            PersianDigits.formatNumber(grade, shellState.language)
+                            R.string.course_units_badge,
+                            PersianDigits.formatNumber(course.units, shellState.language)
                         ),
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface
                     )
-                }
-                if (!course.countInGpa) {
                     CourseBadgeChip(
-                        text = stringResource(R.string.course_gpa_excluded_badge),
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = stringResource(typeLabelRes),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface
                     )
-                }
-            }
-
-            if (course.status != CourseStatus.DROPPED) {
-                val (attBg, attFg, attIcon) = when (attendanceSummary.alertLevel) {
-                    AttendanceAlertLevel.SAFE -> Triple(
-                        MaterialTheme.colorScheme.surfaceContainerHigh,
-                        MaterialTheme.colorScheme.onSurface,
-                        Icons.Outlined.EventAvailable
+                    CourseBadgeChip(
+                        text = stringResource(statusLabelRes),
+                        containerColor = when (course.status) {
+                            CourseStatus.PASSED -> MaterialTheme.colorScheme.tertiaryContainer
+                            CourseStatus.FAILED -> MaterialTheme.colorScheme.errorContainer
+                            CourseStatus.IN_PROGRESS -> MaterialTheme.colorScheme.primaryContainer
+                            CourseStatus.DROPPED -> MaterialTheme.colorScheme.surfaceContainerHighest
+                        },
+                        contentColor = when (course.status) {
+                            CourseStatus.PASSED -> MaterialTheme.colorScheme.onTertiaryContainer
+                            CourseStatus.FAILED -> MaterialTheme.colorScheme.onErrorContainer
+                            CourseStatus.IN_PROGRESS -> MaterialTheme.colorScheme.onPrimaryContainer
+                            CourseStatus.DROPPED -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
                     )
-                    AttendanceAlertLevel.WARNING -> Triple(
-                        MaterialTheme.colorScheme.tertiaryContainer,
-                        MaterialTheme.colorScheme.onTertiaryContainer,
-                        Icons.Outlined.WarningAmber
-                    )
-                    AttendanceAlertLevel.EXCEEDED -> Triple(
-                        MaterialTheme.colorScheme.errorContainer,
-                        MaterialTheme.colorScheme.onErrorContainer,
-                        Icons.Outlined.WarningAmber
-                    )
-                }
-                Surface(
-                    onClick = onOpenAttendance,
-                    shape = MaterialTheme.shapes.small,
-                    color = attBg,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .testTag("course_attendance_${course.id}")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = attIcon,
-                            contentDescription = stringResource(R.string.cd_course_attendance),
-                            tint = attFg,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
+                    course.finalGrade?.let { grade ->
+                        CourseBadgeChip(
                             text = stringResource(
-                                R.string.attendance_badge_summary,
-                                PersianDigits.formatNumber(attendanceSummary.absentCount, shellState.language),
-                                PersianDigits.formatNumber(attendanceSummary.maxAbsences, shellState.language)
+                                R.string.course_grade_badge,
+                                PersianDigits.formatNumber(grade, shellState.language)
                             ),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = attFg
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                         )
+                    }
+                    if (!course.countInGpa) {
+                        CourseBadgeChip(
+                            text = stringResource(R.string.course_gpa_excluded_badge),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                if (course.status != CourseStatus.DROPPED) {
+                    val (attBg, attFg, attIcon) = when (attendanceSummary.alertLevel) {
+                        AttendanceAlertLevel.SAFE -> Triple(
+                            MaterialTheme.colorScheme.surfaceContainerHigh,
+                            MaterialTheme.colorScheme.onSurface,
+                            Icons.Outlined.EventAvailable
+                        )
+                        AttendanceAlertLevel.WARNING -> Triple(
+                            CourseAccentColors.warningAccent(MaterialTheme.colorScheme).copy(alpha = 0.16f),
+                            CourseAccentColors.warningAccent(MaterialTheme.colorScheme),
+                            Icons.Outlined.WarningAmber
+                        )
+                        AttendanceAlertLevel.EXCEEDED -> Triple(
+                            MaterialTheme.colorScheme.errorContainer,
+                            MaterialTheme.colorScheme.onErrorContainer,
+                            Icons.Outlined.WarningAmber
+                        )
+                    }
+                    val absenceRatio = if (attendanceSummary.maxAbsences > 0) {
+                        (attendanceSummary.absentCount.toFloat() / attendanceSummary.maxAbsences.toFloat()).coerceIn(0f, 1f)
+                    } else {
+                        if (attendanceSummary.absentCount > 0) 1f else 0f
+                    }
+                    val barColor = when (attendanceSummary.alertLevel) {
+                        AttendanceAlertLevel.SAFE -> MaterialTheme.colorScheme.tertiary
+                        AttendanceAlertLevel.WARNING -> CourseAccentColors.warningAccent(MaterialTheme.colorScheme)
+                        AttendanceAlertLevel.EXCEEDED -> MaterialTheme.colorScheme.error
+                    }
+
+                    Surface(
+                        onClick = onOpenAttendance,
+                        shape = MaterialTheme.shapes.small,
+                        color = attBg,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .testTag("course_attendance_${course.id}")
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = attIcon,
+                                    contentDescription = stringResource(R.string.cd_course_attendance),
+                                    tint = attFg,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.attendance_badge_summary,
+                                        PersianDigits.formatNumber(attendanceSummary.absentCount, shellState.language),
+                                        PersianDigits.formatNumber(attendanceSummary.maxAbsences, shellState.language)
+                                    ),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = attFg
+                                )
+                            }
+                            LinearProgressIndicator(
+                                progress = { absenceRatio },
+                                color = barColor,
+                                trackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.45f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(5.dp)
+                                    .clip(MaterialTheme.shapes.extraSmall)
+                            )
+                        }
                     }
                 }
             }
@@ -750,8 +929,8 @@ private fun CourseListCard(
 @Composable
 private fun CourseBadgeChip(
     text: String,
-    containerColor: androidx.compose.ui.graphics.Color,
-    contentColor: androidx.compose.ui.graphics.Color
+    containerColor: Color,
+    contentColor: Color
 ) {
     Surface(
         shape = MaterialTheme.shapes.small,

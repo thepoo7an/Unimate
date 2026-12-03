@@ -373,4 +373,25 @@
     <string name="dashboard_timeline_overdue_badge">عقب‌افتاده</string>
     <string name="dashboard_timeline_today_prefix">امروز</string>
     <string name="dashboard_timeline_mark_done">انجام شد</string>
+
+    <!-- UI/UX Overhaul -->
+    <string name="dashboard_greeting_morning">صبح بخیر دانشجو</string>
+    <string name="dashboard_greeting_afternoon">ظهر بخیر دانشجو</string>
+    <string name="dashboard_greeting_evening">عصر بخیر دانشجو</string>
+    <string name="dashboard_greeting_night">شب بخیر دانشجو</string>
+    <string name="dashboard_term_overview_badge">نمای کلی ترم</string>
+    <string name="dashboard_courses_units_pill">%1$s درس • %2$s واحد</string>
+    <string name="dashboard_pending_tasks_pill">%1$s کار پیش‌رو</string>
+    <string name="courses_attendance_overview_title">نمای کلی حضور و غیاب</string>
+    <string name="courses_attendance_present_label">حاضر</string>
+    <string name="courses_attendance_absent_label">غایب</string>
+    <string name="courses_attendance_excused_label">موجه</string>
+    <string name="courses_attendance_percent_present">حضور</string>
+    <string name="courses_attendance_no_records">هنوز جلسه‌ای برای محاسبه حضور ثبت نشده است</string>
+    <string name="gpa_trend_title">روند پیشرفت معدل در ترم‌ها</string>
+    <string name="gpa_trend_peak_badge">بیشترین: %1$s</string>
+    <string name="gpa_trend_empty">با ثبت نمره در ترم‌ها، نمودار روند معدل اینجا نمایش داده می‌شود.</string>
+    <string name="timetable_day_sessions_count">%1$s کلاس</string>
+    <string name="notes_search_placeholder">جستجو در عنوان، متن یا نام درس…</string>
+    <string name="notes_search_empty">یادداشتی با عبارت موردنظر پیدا نشد.</string>
 </resources>
