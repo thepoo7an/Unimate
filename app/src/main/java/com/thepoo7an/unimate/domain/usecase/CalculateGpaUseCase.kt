@@ -22,6 +22,23 @@ data class GpaPredictorResult(
     val semesterImpactByCourseId: Map<String, Double>
 )
 
+enum class TargetGpaStatus {
+    NO_REMAINING_COURSES,
+    INVALID_TARGET,
+    ALREADY_ACHIEVED,
+    ACHIEVABLE,
+    UNACHIEVABLE
+}
+
+data class TargetGpaResult(
+    val status: TargetGpaStatus,
+    val targetGpa: Double,
+    val requiredAverageGrade: Double?,
+    val maxAchievableGpa: Double?,
+    val remainingUnits: Int,
+    val completedUnits: Int
+)
+
 /**
  * Calculates semester GPA, cumulative GPA (applying repeated-course policy),
  * probation warning status, and interactive What-If grade predictions.
@@ -134,6 +151,82 @@ class CalculateGpaUseCase @Inject constructor() {
             predictedSemester = predictedSemester,
             predictedCumulative = predictedCumulative,
             semesterImpactByCourseId = impactMap
+        )
+    }
+
+    /**
+     * Inverse solver: computes the minimum weighted average grade required across remaining
+     * IN_PROGRESS GPA-eligible courses in a semester to reach [targetGpa].
+     */
+    fun calculateTargetSemesterGpa(
+        courses: List<Course>,
+        targetGpa: Double,
+        gradingRules: GradingRules
+    ): TargetGpaResult {
+        val eligible = courses.filter {
+            it.deletedAt == null && it.countInGpa && it.units > 0 && it.status != CourseStatus.DROPPED
+        }
+
+        var completedUnits = 0
+        var completedWeighted = 0.0
+        var remainingUnits = 0
+
+        for (course in eligible) {
+            if (course.status == CourseStatus.IN_PROGRESS) {
+                remainingUnits += course.units
+            } else {
+                val grade = course.finalGrade?.takeIf { it.isFinite() }
+                if (grade != null) {
+                    completedUnits += course.units
+                    completedWeighted += grade * course.units
+                }
+            }
+        }
+
+        if (!targetGpa.isFinite() || targetGpa < 0.0 || targetGpa > gradingRules.maxGrade) {
+            return TargetGpaResult(
+                status = TargetGpaStatus.INVALID_TARGET,
+                targetGpa = targetGpa,
+                requiredAverageGrade = null,
+                maxAchievableGpa = null,
+                remainingUnits = remainingUnits,
+                completedUnits = completedUnits
+            )
+        }
+
+        if (remainingUnits <= 0) {
+            val currentOfficial = if (completedUnits > 0) completedWeighted / completedUnits.toDouble() else null
+            return TargetGpaResult(
+                status = TargetGpaStatus.NO_REMAINING_COURSES,
+                targetGpa = targetGpa,
+                requiredAverageGrade = null,
+                maxAchievableGpa = currentOfficial,
+                remainingUnits = 0,
+                completedUnits = completedUnits
+            )
+        }
+
+        val totalUnits = completedUnits + remainingUnits
+        val maxAchievableGpa = (completedWeighted + gradingRules.maxGrade * remainingUnits) / totalUnits.toDouble()
+        val rawRequired = ((targetGpa * totalUnits.toDouble()) - completedWeighted) / remainingUnits.toDouble()
+
+        val status = when {
+            rawRequired <= 1e-9 -> TargetGpaStatus.ALREADY_ACHIEVED
+            rawRequired <= gradingRules.maxGrade + 1e-9 -> TargetGpaStatus.ACHIEVABLE
+            else -> TargetGpaStatus.UNACHIEVABLE
+        }
+
+        return TargetGpaResult(
+            status = status,
+            targetGpa = targetGpa,
+            requiredAverageGrade = when (status) {
+                TargetGpaStatus.ALREADY_ACHIEVED -> 0.0
+                TargetGpaStatus.ACHIEVABLE -> rawRequired.coerceIn(0.0, gradingRules.maxGrade)
+                else -> rawRequired
+            },
+            maxAchievableGpa = maxAchievableGpa,
+            remainingUnits = remainingUnits,
+            completedUnits = completedUnits
         )
     }
 

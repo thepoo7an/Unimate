@@ -1,5 +1,7 @@
 import {
   calculateGpaOverview,
+  calculateTargetSemesterGpa,
+  computeSemesterIntelligence,
   detectClassConflict,
   evaluateAttendance,
   shouldShowBackupReminder,
@@ -27,6 +29,7 @@ let calendarTab = 'EXAMS';
 let examFilter = 'ALL';
 let taskFilter = 'PENDING';
 let whatIfGrades = {};
+let targetGpaInput = '';
 let settingsFeedback = null;
 let backupFeedback = null;
 let deferredInstallPrompt = null;
@@ -215,6 +218,21 @@ function renderDashboard(root) {
     snoozedUntil: store.state.backupReminderSnoozedUntil,
   });
 
+  const intelligence = computeSemesterIntelligence({
+    activeSemester: activeSem,
+    allCourses,
+    sessions,
+    assessments,
+    tasks,
+    nowMillis: Date.now(),
+    todayStartMillis: todayStart,
+    todayDayIndex: todayIndex,
+    semesterStartDayMillis: activeSem ? startOfDayMillis(activeSem.startDate) : null,
+  });
+
+  const cluster = intelligence.examClusterAlert;
+  const pct = Math.max(0, Math.min(100, Math.round((intelligence.semesterProgressFraction || 0) * 100)));
+
   root.innerHTML = `
     <div class="stack">
       ${showReminder ? `
@@ -227,6 +245,13 @@ function renderDashboard(root) {
             <button class="btn btn-primary" id="dash-backup-cta">${esc(s.backupBannerCta)}</button>
             <button class="btn btn-ghost" id="dash-backup-dismiss">${esc(s.backupBannerDismiss)}</button>
           </div>
+        </section>
+      ` : ''}
+
+      ${cluster ? `
+        <section class="alert-error clickable" id="dash-cluster-alert">
+          <strong>${esc(s.dashboardExamClusterTitle)}</strong>
+          <p class="small">${esc(fmtNum(`${cluster.firstCourseName} / ${cluster.secondCourseName} (${cluster.hoursBetween} ${s.dashboardExamClusterHours})`)}</p>
         </section>
       ` : ''}
 
@@ -273,6 +298,58 @@ function renderDashboard(root) {
 
       <section class="card">
         <div class="card-between">
+          <h3>${esc(s.dashboardTimelineTitle)}</h3>
+          <button class="btn btn-ghost" id="dash-open-timeline-cal">${esc(s.dashboardUpcomingCta)}</button>
+        </div>
+        ${intelligence.smartTimeline.length === 0 ? `
+          <p class="muted">${esc(s.dashboardTimelineEmpty)}</p>
+        ` : `
+          <div class="stack-sm">
+            ${intelligence.smartTimeline.map((item) => {
+              const badgeLabel = item.type === 'CLASS'
+                ? s.dashboardTimelineClass
+                : item.type === 'EXAM'
+                  ? s.dashboardExamBadge
+                  : item.isOverdue
+                    ? s.dashboardTimelineOverdue
+                    : s.dashboardTaskBadge;
+              const badgeCls = item.isOverdue
+                ? 'badge-error'
+                : item.type === 'EXAM'
+                  ? 'badge-primary'
+                  : item.type === 'TASK'
+                    ? 'badge-tertiary'
+                    : 'badge-neutral';
+              const dObj = new Date(item.sortTimestampMillis);
+              const minuteVal = item.minuteOfDay != null ? item.minuteOfDay : dObj.getHours() * 60 + dObj.getMinutes();
+              const timeStr = formatTimeOfDay(minuteVal, l);
+              const dayStr = item.isToday ? s.dashboardTimelineToday : formatDate(item.sortTimestampMillis, l, c);
+              const titleText = item.type === 'CLASS'
+                ? item.title
+                : `${item.courseName ? `${item.courseName} — ` : ''}${item.title}`;
+              const locStr = item.location ? ` • ${fmtNum(item.location)}` : '';
+              const seatStr = item.seatNumber ? ` • ${s.dashboardSeatPrefix}: ${fmtNum(item.seatNumber)}` : '';
+              return `
+                <div class="subcard card-between">
+                  <div>
+                    <div class="row-wrap">
+                      <span class="badge ${badgeCls}">${esc(badgeLabel)}</span>
+                      <strong>${esc(fmtNum(titleText))}</strong>
+                    </div>
+                    <p class="muted small">${esc(dayStr)} • ${esc(timeStr)}${esc(locStr)}${esc(seatStr)}</p>
+                  </div>
+                  ${item.type === 'TASK' && item.taskId ? `
+                    <button class="btn btn-ghost" data-tl-done="${esc(item.taskId)}">${esc(s.dashboardTimelineMarkDone)}</button>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `}
+      </section>
+
+      <section class="card">
+        <div class="card-between">
           <h3>${esc(s.dashboardTodayClassesTitle)}</h3>
           <button class="btn btn-ghost" id="dash-open-timetable">${esc(s.dashboardTodayClassesCta)}</button>
         </div>
@@ -299,9 +376,16 @@ function renderDashboard(root) {
       </section>
 
       <section class="card clickable" id="dash-semester-card">
-        <h4>${esc(s.dashboardSemesterTitle)}</h4>
+        <div class="card-between">
+          <h4>${esc(s.dashboardSemesterTitle)}</h4>
+          ${intelligence.academicWeekNumber != null && intelligence.academicWeekParity ? `
+            <span class="badge badge-primary">${esc(s.dashboardWeekLabel)} ${esc(fmtNum(intelligence.academicWeekNumber))} • ${esc(intelligence.academicWeekParity === 'ODD' ? s.dashboardWeekOdd : s.dashboardWeekEven)}</span>
+          ` : ''}
+        </div>
         ${activeSem ? `
           <p class="primary-text strong">${esc(fmtNum(activeSem.title))} • ${esc(fmtNum(activeSemCourses.length))} ${esc(s.navCourses)} • ${esc(fmtNum(activeNonDropped.reduce((acc, x) => acc + x.units, 0)))} ${esc(s.gpaUnits)}</p>
+          <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+          <p class="muted small">${esc(s.dashboardProgressLabel)}: ${esc(fmtNum(pct))}٪</p>
         ` : `
           <p class="muted">${esc(s.dashboardSemesterNone)}</p>
         `}
@@ -325,7 +409,15 @@ function renderDashboard(root) {
     store.snoozeBackupReminder();
     render();
   });
+  document.getElementById('dash-cluster-alert')?.addEventListener('click', () => navigate('calendar'));
   document.getElementById('dash-open-calendar')?.addEventListener('click', () => navigate('calendar'));
+  document.getElementById('dash-open-timeline-cal')?.addEventListener('click', () => navigate('calendar'));
+  root.querySelectorAll('[data-tl-done]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      store.toggleTaskDone(btn.getAttribute('data-tl-done'));
+      render();
+    });
+  });
   document.getElementById('dash-open-timetable')?.addEventListener('click', () => navigate('timetable'));
   document.getElementById('dash-semester-card')?.addEventListener('click', () => navigate('courses'));
   root.querySelectorAll('[data-quick]').forEach((el) => {
@@ -1016,8 +1108,61 @@ function renderGpa(root) {
           `;
         }).join('')}
       </section>
+
+      <section class="card stack-sm">
+        <h3>${esc(s.gpaTargetTitle)}</h3>
+        <p class="muted small">${esc(s.gpaTargetDesc)}</p>
+        <div class="chip-row">
+          ${[rules.probationThreshold, 15, 17, 18.5].filter((v, idx, arr) => v <= rules.maxGrade && arr.indexOf(v) === idx).map((preset) => `
+            <button class="chip" data-target-preset="${preset}">${esc(fmtNum(preset))}</button>
+          `).join('')}
+        </div>
+        <label class="field">
+          <span>${esc(s.gpaTargetInputLabel)} (0–${esc(fmtNum(rules.maxGrade))})</span>
+          <input type="text" inputmode="decimal" id="gpa-target-input" value="${esc(targetGpaInput)}" placeholder="17" />
+        </label>
+        <div id="gpa-target-result"></div>
+      </section>
     </div>
   `;
+
+  const semCourses = activeSem ? allCourses.filter((c) => c.semesterId === activeSem.id) : [];
+  const updateTargetBox = () => {
+    const box = document.getElementById('gpa-target-result');
+    const trimmed = String(targetGpaInput || '').trim();
+    if (!trimmed) {
+      box.innerHTML = '';
+      return;
+    }
+    const parsed = Number.parseFloat(normalizeDigits(trimmed).replace(/[٫،]/g, '.'));
+    const res = Number.isFinite(parsed)
+      ? calculateTargetSemesterGpa(semCourses, parsed, rules)
+      : { status: 'INVALID_TARGET' };
+    if (res.status === 'ACHIEVABLE') {
+      box.innerHTML = `<div class="alert-info"><strong>${esc(s.gpaTargetNeed)} ${esc(fmtNum(res.requiredAverageGrade.toFixed(2)))} / ${esc(fmtNum(rules.maxGrade))}</strong> (${esc(fmtNum(res.remainingUnits))} ${esc(s.gpaUnits)} • ${esc(s.gpaTargetMaxPossible)} ${esc(fmtNum(res.maxAchievableGpa.toFixed(2)))})</div>`;
+    } else if (res.status === 'ALREADY_ACHIEVED') {
+      box.innerHTML = `<div class="alert-info"><strong>${esc(s.gpaTargetAlreadyMet)}</strong> (${esc(s.gpaTargetMaxPossible)} ${esc(fmtNum(res.maxAchievableGpa.toFixed(2)))})</div>`;
+    } else if (res.status === 'UNACHIEVABLE') {
+      box.innerHTML = `<div class="alert-error"><strong>${esc(s.gpaTargetUnreachable)}</strong> (${esc(fmtNum(res.requiredAverageGrade.toFixed(2)))} • ${esc(s.gpaTargetMaxPossible)} ${esc(fmtNum(res.maxAchievableGpa.toFixed(2)))})</div>`;
+    } else if (res.status === 'NO_REMAINING_COURSES') {
+      box.innerHTML = `<div class="subcard"><span class="muted small">${esc(s.gpaTargetNoRemaining)}</span></div>`;
+    } else {
+      box.innerHTML = `<div class="alert-error"><span class="small">${esc(s.gpaTargetInvalid)}</span></div>`;
+    }
+  };
+  updateTargetBox();
+
+  document.getElementById('gpa-target-input').addEventListener('input', (ev) => {
+    targetGpaInput = ev.target.value;
+    updateTargetBox();
+  });
+  root.querySelectorAll('[data-target-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      targetGpaInput = btn.getAttribute('data-target-preset');
+      document.getElementById('gpa-target-input').value = targetGpaInput;
+      updateTargetBox();
+    });
+  });
 
   document.getElementById('gpa-reset-sim').addEventListener('click', () => {
     whatIfGrades = {};

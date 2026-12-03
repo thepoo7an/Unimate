@@ -11,6 +11,9 @@ import com.thepoo7an.unimate.domain.repository.SemesterRepository
 import com.thepoo7an.unimate.domain.repository.SettingsRepository
 import com.thepoo7an.unimate.domain.usecase.CalculateGpaUseCase
 import com.thepoo7an.unimate.domain.usecase.GpaCalculationSummary
+import com.thepoo7an.unimate.domain.usecase.TargetGpaResult
+import com.thepoo7an.unimate.domain.usecase.TargetGpaStatus
+import com.thepoo7an.unimate.presentation.util.PersianDigits
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -38,6 +41,8 @@ sealed interface GpaUiState {
         val predictedSemester: GpaCalculationSummary = GpaCalculationSummary(null, 0, 0, false),
         val predictedCumulative: GpaCalculationSummary = GpaCalculationSummary(null, 0, 0, false),
         val hasActiveSimulation: Boolean = false,
+        val targetGpaInput: String = "",
+        val targetGpaResult: TargetGpaResult? = null,
         val gradingRules: GradingRules = GradingRules()
     ) : GpaUiState
 }
@@ -52,14 +57,22 @@ class GpaViewModel @Inject constructor(
 
     private val selectedSemesterId = MutableStateFlow<String?>(null)
     private val hypotheticalGrades = MutableStateFlow<Map<String, Double>>(emptyMap())
+    private val targetGpaInput = MutableStateFlow("")
 
-    val uiState: StateFlow<GpaUiState.Ready> = combine(
+    private val baseDataFlow = combine(
         semesterRepository.observeSemesters(),
         courseRepository.observeAllCourses(),
-        settingsRepository.preferences,
+        settingsRepository.preferences
+    ) { semesters, allCourses, prefs ->
+        Triple(semesters, allCourses, prefs)
+    }
+
+    val uiState: StateFlow<GpaUiState.Ready> = combine(
+        baseDataFlow,
         selectedSemesterId,
-        hypotheticalGrades
-    ) { semesters, allCourses, prefs, requestedSemesterId, simGrades ->
+        hypotheticalGrades,
+        targetGpaInput
+    ) { (semesters, allCourses, prefs), requestedSemesterId, simGrades, rawTargetInput ->
         val selectedSemester = semesters.firstOrNull { it.id == requestedSemesterId }
             ?: semesters.firstOrNull { it.isActive }
             ?: semesters.firstOrNull()
@@ -96,6 +109,29 @@ class GpaViewModel @Inject constructor(
                 clampedSimGrades.containsKey(course.id)
         }
 
+        val trimmedTarget = rawTargetInput.trim()
+        val parsedTarget = if (trimmedTarget.isEmpty()) {
+            null
+        } else {
+            PersianDigits.normalizeToAscii(trimmedTarget).toDoubleOrNull()
+        }
+        val targetResult = when {
+            trimmedTarget.isEmpty() -> null
+            parsedTarget == null -> TargetGpaResult(
+                status = TargetGpaStatus.INVALID_TARGET,
+                targetGpa = Double.NaN,
+                requiredAverageGrade = null,
+                maxAchievableGpa = null,
+                remainingUnits = 0,
+                completedUnits = 0
+            )
+            else -> calculateGpa.calculateTargetSemesterGpa(
+                courses = semesterCourses,
+                targetGpa = parsedTarget,
+                gradingRules = prefs.gradingRules
+            )
+        }
+
         GpaUiState.Ready(
             semesters = semesters,
             selectedSemester = selectedSemester,
@@ -106,6 +142,8 @@ class GpaViewModel @Inject constructor(
             predictedSemester = overview.predictedSemester,
             predictedCumulative = overview.predictedCumulative,
             hasActiveSimulation = hasSimulation,
+            targetGpaInput = rawTargetInput,
+            targetGpaResult = targetResult,
             gradingRules = prefs.gradingRules
         )
     }.stateIn(
@@ -116,6 +154,15 @@ class GpaViewModel @Inject constructor(
 
     fun selectSemester(semesterId: String) {
         selectedSemesterId.value = semesterId
+    }
+
+    fun updateTargetGpaInput(input: String) {
+        targetGpaInput.value = input
+    }
+
+    fun selectTargetPreset(target: Double) {
+        val raw = if (target % 1.0 == 0.0) target.toInt().toString() else "%.2f".format(java.util.Locale.US, target)
+        targetGpaInput.value = raw
     }
 
     fun setHypotheticalGrade(courseId: String, grade: Double, maxGrade: Double) {

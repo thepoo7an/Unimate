@@ -38,4 +38,17 @@ object PersianDigits {
         val raw = "%.${decimals}f".format(java.util.Locale.US, value)
         return format(raw, language)
     }
+
+    fun normalizeToAscii(input: String): String {
+        return buildString(input.length) {
+            for (ch in input) {
+                when (ch) {
+                    in '۰'..'۹' -> append(('0'.code + (ch.code - '۰'.code)).toChar())
+                    in '٠'..'٩' -> append(('0'.code + (ch.code - '٠'.code)).toChar())
+                    '٫', '،' -> append('.')
+                    else -> append(ch)
+                }
+            }
+        }
+    }
 }

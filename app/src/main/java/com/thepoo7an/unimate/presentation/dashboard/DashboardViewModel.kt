@@ -7,12 +7,15 @@ import com.thepoo7an.unimate.domain.model.ClassSession
 import com.thepoo7an.unimate.domain.model.Course
 import com.thepoo7an.unimate.domain.model.CourseStatus
 import com.thepoo7an.unimate.domain.model.StudyTask
+import com.thepoo7an.unimate.domain.notification.TaskReminderScheduler
 import com.thepoo7an.unimate.domain.repository.AssessmentRepository
 import com.thepoo7an.unimate.domain.repository.ClassSessionRepository
 import com.thepoo7an.unimate.domain.repository.CourseRepository
 import com.thepoo7an.unimate.domain.repository.SemesterRepository
 import com.thepoo7an.unimate.domain.repository.SettingsRepository
 import com.thepoo7an.unimate.domain.repository.TaskRepository
+import com.thepoo7an.unimate.domain.usecase.ComputeSemesterIntelligenceUseCase
+import com.thepoo7an.unimate.domain.usecase.SemesterIntelligenceResult
 import com.thepoo7an.unimate.domain.usecase.ShouldShowBackupReminder
 import com.thepoo7an.unimate.presentation.util.JalaliDateFormatter
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -46,6 +49,7 @@ sealed interface DashboardUiState {
         val upcomingExams: List<DashboardExamPreview> = emptyList(),
         val upcomingTasks: List<DashboardTaskPreview> = emptyList(),
         val todayClasses: List<DashboardSessionPreview> = emptyList(),
+        val intelligence: SemesterIntelligenceResult = SemesterIntelligenceResult(),
         val showBackupReminder: Boolean = false
     ) : DashboardUiState
 }
@@ -56,9 +60,11 @@ class DashboardViewModel @Inject constructor(
     courseRepository: CourseRepository,
     classSessionRepository: ClassSessionRepository,
     assessmentRepository: AssessmentRepository,
-    taskRepository: TaskRepository,
+    private val taskRepository: TaskRepository,
+    private val reminderScheduler: TaskReminderScheduler,
     private val settingsRepository: SettingsRepository,
-    private val shouldShowBackupReminder: ShouldShowBackupReminder
+    private val shouldShowBackupReminder: ShouldShowBackupReminder,
+    private val computeSemesterIntelligence: ComputeSemesterIntelligenceUseCase
 ) : ViewModel() {
 
     private data class AcademicSnapshot(
@@ -68,6 +74,7 @@ class DashboardViewModel @Inject constructor(
         val upcomingExams: List<DashboardExamPreview>,
         val upcomingTasks: List<DashboardTaskPreview>,
         val todayClasses: List<DashboardSessionPreview>,
+        val intelligence: SemesterIntelligenceResult,
         val hasCourseOrTask: Boolean
     )
 
@@ -116,6 +123,18 @@ class DashboardViewModel @Inject constructor(
             }
             .sortedBy { it.session.startTime }
 
+        val intelligence = computeSemesterIntelligence.compute(
+            activeSemester = activeSemester,
+            allCourses = allCourses,
+            sessions = sessions,
+            assessments = assessments,
+            tasks = tasks,
+            nowMillis = now,
+            todayStartMillis = todayStart,
+            todayDayIndex = todayDayIndex,
+            semesterStartDayMillis = activeSemester?.let { JalaliDateFormatter.startOfDayMillis(it.startDate) }
+        )
+
         AcademicSnapshot(
             activeSemesterTitle = activeSemester?.title,
             activeCourseCount = activeSemesterCourses.size,
@@ -123,6 +142,7 @@ class DashboardViewModel @Inject constructor(
             upcomingExams = upcomingExams,
             upcomingTasks = upcomingTasks,
             todayClasses = todayClasses,
+            intelligence = intelligence,
             hasCourseOrTask = allCourses.isNotEmpty() || tasks.isNotEmpty()
         )
     }
@@ -143,6 +163,7 @@ class DashboardViewModel @Inject constructor(
             upcomingExams = snapshot.upcomingExams,
             upcomingTasks = snapshot.upcomingTasks,
             todayClasses = snapshot.todayClasses,
+            intelligence = snapshot.intelligence,
             showBackupReminder = showReminder
         )
     }.stateIn(
@@ -155,6 +176,15 @@ class DashboardViewModel @Inject constructor(
         viewModelScope.launch {
             val snoozeUntil = System.currentTimeMillis() + ShouldShowBackupReminder.SNOOZE_DURATION_MILLIS
             settingsRepository.setBackupReminderSnoozedUntil(snoozeUntil)
+        }
+    }
+
+    fun markTimelineTaskDone(taskId: String) {
+        viewModelScope.launch {
+            val updated = taskRepository.setTaskDone(taskId, true)
+            if (updated != null && updated.isDone) {
+                reminderScheduler.cancel(updated.id)
+            }
         }
     }
 }

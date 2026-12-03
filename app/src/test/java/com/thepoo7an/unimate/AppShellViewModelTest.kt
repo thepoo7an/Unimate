@@ -10,6 +10,7 @@ import com.thepoo7an.unimate.domain.model.ThemeMode
 import com.thepoo7an.unimate.domain.model.WeekType
 import com.thepoo7an.unimate.domain.usecase.AttendanceAlertLevel
 import com.thepoo7an.unimate.domain.usecase.CalculateGpaUseCase
+import com.thepoo7an.unimate.domain.usecase.ComputeSemesterIntelligenceUseCase
 import com.thepoo7an.unimate.domain.usecase.DetectClassConflictUseCase
 import com.thepoo7an.unimate.domain.usecase.EvaluateAttendanceUseCase
 import com.thepoo7an.unimate.domain.usecase.GradingRuleValidationError
@@ -319,8 +320,10 @@ class AppShellViewModelTest {
             classSessionRepository = sessionRepo,
             assessmentRepository = assessmentRepo,
             taskRepository = taskRepo,
+            reminderScheduler = FakeTaskReminderScheduler(),
             settingsRepository = settingsRepo,
-            shouldShowBackupReminder = ShouldShowBackupReminder()
+            shouldShowBackupReminder = ShouldShowBackupReminder(),
+            computeSemesterIntelligence = ComputeSemesterIntelligenceUseCase()
         )
         val job = backgroundScope.launch(testDispatcher) { dashboardVm.uiState.collect() }
 

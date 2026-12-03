@@ -30,6 +30,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
@@ -142,7 +143,19 @@ fun DashboardScreen(
             }
         }
 
-        // 1. Primary Hero Focus (User Q1 selection): Upcoming Exams & Deadlines
+        val clusterAlert = dashboardState.intelligence.examClusterAlert
+        if (clusterAlert != null) {
+            item(key = "exam_cluster_alert") {
+                ExamClusterAlertBanner(
+                    alert = clusterAlert,
+                    shellState = shellState,
+                    onClick = { onNavigate(AppRoute.CalendarTasks) },
+                    modifier = Modifier.widthIn(max = 720.dp)
+                )
+            }
+        }
+
+        // 1. Primary Hero Focus: Upcoming Exams & Deadlines
         item {
             Card(
                 shape = MaterialTheme.shapes.large,
@@ -341,6 +354,17 @@ fun DashboardScreen(
             }
         }
 
+        // 1b. Smart Academic Timeline (Next 7 Days)
+        item(key = "smart_timeline") {
+            SmartTimelineCard(
+                items = dashboardState.intelligence.smartTimeline,
+                shellState = shellState,
+                onOpenCalendar = { onNavigate(AppRoute.CalendarTasks) },
+                onMarkTaskDone = viewModel::markTimelineTaskDone,
+                modifier = Modifier.widthIn(max = 720.dp)
+            )
+        }
+
         // 2. Today's Classes Card
         item {
             OutlinedCard(
@@ -500,18 +524,60 @@ fun DashboardScreen(
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary
                     )
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = stringResource(R.string.dashboard_semester_summary_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.dashboard_semester_summary_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            val weekNum = dashboardState.intelligence.academicWeekNumber
+                            val weekParity = dashboardState.intelligence.academicWeekParity
+                            if (weekNum != null && weekParity != null) {
+                                val weekStr = PersianDigits.formatNumber(weekNum, shellState.language)
+                                val badgeRes = if (weekParity == WeekType.ODD) {
+                                    R.string.dashboard_week_odd_badge
+                                } else {
+                                    R.string.dashboard_week_even_badge
+                                }
+                                Surface(
+                                    shape = MaterialTheme.shapes.small,
+                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                ) {
+                                    Text(
+                                        text = stringResource(badgeRes, weekStr),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
                         Text(
                             text = semesterInfo,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.primary
                         )
+                        if (dashboardState.activeSemesterTitle != null) {
+                            val pct = (dashboardState.intelligence.semesterProgressFraction * 100f).toInt().coerceIn(0, 100)
+                            LinearProgressIndicator(
+                                progress = { dashboardState.intelligence.semesterProgressFraction },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.dashboard_semester_progress_label,
+                                    PersianDigits.formatNumber(pct, shellState.language)
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Text(
                             text = rulesText,
                             style = MaterialTheme.typography.bodySmall,

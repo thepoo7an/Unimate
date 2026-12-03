@@ -148,4 +148,36 @@ class CalculateGpaUseCaseTest {
         // Adding c2 (18.0) raised semester GPA from 14.0 to 16.0 -> +2.0 impact
         assertEquals(2.0, overview.semesterImpactByCourseId["c2"]!!, 0.0001)
     }
+
+    @Test
+    fun `target gpa solver computes achievable, already achieved, and unachievable targets`() {
+        val courses = listOf(
+            course("c1", "s1", "CS101", "شبکه", 3, CourseStatus.PASSED, 14.0),
+            course("c2", "s1", "CS102", "هوش مصنوعی", 3, CourseStatus.IN_PROGRESS, null)
+        )
+
+        val achievable = useCase.calculateTargetSemesterGpa(courses, 16.0, GradingRules())
+        assertEquals(com.thepoo7an.unimate.domain.usecase.TargetGpaStatus.ACHIEVABLE, achievable.status)
+        assertEquals(18.0, achievable.requiredAverageGrade!!, 0.0001)
+        assertEquals(17.0, achievable.maxAchievableGpa!!, 0.0001)
+
+        val unachievable = useCase.calculateTargetSemesterGpa(courses, 18.0, GradingRules())
+        assertEquals(com.thepoo7an.unimate.domain.usecase.TargetGpaStatus.UNACHIEVABLE, unachievable.status)
+        assertEquals(22.0, unachievable.requiredAverageGrade!!, 0.0001)
+
+        val highCompleted = listOf(
+            course("c1", "s1", "CS101", "شبکه", 4, CourseStatus.PASSED, 20.0),
+            course("c2", "s1", "CS102", "هوش مصنوعی", 2, CourseStatus.IN_PROGRESS, null)
+        )
+        val alreadyMet = useCase.calculateTargetSemesterGpa(highCompleted, 12.0, GradingRules())
+        assertEquals(com.thepoo7an.unimate.domain.usecase.TargetGpaStatus.ALREADY_ACHIEVED, alreadyMet.status)
+        assertEquals(0.0, alreadyMet.requiredAverageGrade!!, 0.0001)
+
+        val noRemaining = useCase.calculateTargetSemesterGpa(
+            courses = listOf(course("c1", "s1", "CS101", "شبکه", 3, CourseStatus.PASSED, 15.0)),
+            targetGpa = 16.0,
+            gradingRules = GradingRules()
+        )
+        assertEquals(com.thepoo7an.unimate.domain.usecase.TargetGpaStatus.NO_REMAINING_COURSES, noRemaining.status)
+    }
 }

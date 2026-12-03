@@ -17,6 +17,8 @@ import {
   DAY_MILLIS,
   calculateCumulativeGpa,
   calculateGpaOverview,
+  calculateTargetSemesterGpa,
+  computeSemesterIntelligence,
   decodeAndValidateBackup,
   defaultGradingRules,
   defaultPreferences,
@@ -369,4 +371,73 @@ test('Backup encode/decode validates schema v1 compatibility and referential int
     classSessions: [{ ...state.classSessions[0], courseId: 'missing-course' }],
   });
   assert.equal(decodeAndValidateBackup(brokenFk).error, 'REFERENTIAL_INTEGRITY_ERROR');
+});
+
+test('Target GPA solver computes achievable, already achieved, and unachievable cases', () => {
+  const courses = [
+    { id: 'c1', semesterId: 's1', units: 3, status: 'PASSED', finalGrade: 14, countInGpa: true, deletedAt: null },
+    { id: 'c2', semesterId: 's1', units: 3, status: 'IN_PROGRESS', finalGrade: null, countInGpa: true, deletedAt: null },
+  ];
+
+  const achievable = calculateTargetSemesterGpa(courses, 16, defaultGradingRules());
+  assert.equal(achievable.status, 'ACHIEVABLE');
+  assert.equal(achievable.requiredAverageGrade, 18);
+  assert.equal(achievable.maxAchievableGpa, 17);
+
+  const unreachable = calculateTargetSemesterGpa(courses, 18, defaultGradingRules());
+  assert.equal(unreachable.status, 'UNACHIEVABLE');
+
+  const alreadyMet = calculateTargetSemesterGpa(
+    [
+      { id: 'c1', semesterId: 's1', units: 4, status: 'PASSED', finalGrade: 20, countInGpa: true, deletedAt: null },
+      { id: 'c2', semesterId: 's1', units: 2, status: 'IN_PROGRESS', finalGrade: null, countInGpa: true, deletedAt: null },
+    ],
+    12,
+    defaultGradingRules(),
+  );
+  assert.equal(alreadyMet.status, 'ALREADY_ACHIEVED');
+});
+
+test('Semester intelligence detects odd/even week parity, exam cluster alerts, and unified timeline', () => {
+  const todayStart = 50_000_000_000;
+  const semStart = todayStart - 7 * DAY_MILLIS; // Week 2 -> EVEN
+  const activeSemester = {
+    id: 's1',
+    title: '1405-1',
+    startDate: semStart,
+    endDate: todayStart + 60 * DAY_MILLIS,
+    deletedAt: null,
+  };
+  const courses = [{ id: 'c1', semesterId: 's1', name: 'OS', status: 'IN_PROGRESS', deletedAt: null }];
+  const sessions = [
+    { id: 'se', courseId: 'c1', dayOfWeek: 0, startTime: 480, endTime: 570, weekType: 'EVEN', location: '201', deletedAt: null },
+    { id: 'so', courseId: 'c1', dayOfWeek: 0, startTime: 600, endTime: 690, weekType: 'ODD', location: '202', deletedAt: null },
+  ];
+  const assessments = [
+    { id: 'e1', courseId: 'c1', title: 'Exam 1', date: todayStart + DAY_MILLIS, startTime: 540, location: 'Hall', seatNumber: '4', deletedAt: null },
+    { id: 'e2', courseId: 'c1', title: 'Exam 2', date: todayStart + 2 * DAY_MILLIS, startTime: 540, location: 'Hall', seatNumber: '8', deletedAt: null },
+  ];
+  const tasks = [
+    { id: 't1', courseId: 'c1', title: 'Lab', deadline: todayStart + 10 * 3_600_000, isDone: false, deletedAt: null },
+  ];
+
+  const intel = computeSemesterIntelligence({
+    activeSemester,
+    allCourses: courses,
+    sessions,
+    assessments,
+    tasks,
+    nowMillis: todayStart + 7 * 3_600_000,
+    todayStartMillis: todayStart,
+    todayDayIndex: 0,
+    semesterStartDayMillis: semStart,
+  });
+
+  assert.equal(intel.academicWeekNumber, 2);
+  assert.equal(intel.academicWeekParity, 'EVEN');
+  assert.equal(intel.examClusterAlert.hoursBetween, 24);
+  assert.equal(intel.smartTimeline.length, 4);
+  assert.equal(intel.smartTimeline[0].type, 'CLASS');
+  assert.equal(intel.smartTimeline[1].type, 'TASK');
+  assert.equal(intel.smartTimeline[2].type, 'EXAM');
 });

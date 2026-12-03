@@ -470,6 +470,18 @@ fun GpaScreen(
             }
 
             item {
+                TargetGpaCard(
+                    targetGpaInput = state.targetGpaInput,
+                    targetGpaResult = state.targetGpaResult,
+                    gradingRules = rules,
+                    language = shellState.language,
+                    onInputChange = viewModel::updateTargetGpaInput,
+                    onSelectPreset = viewModel::selectTargetPreset,
+                    modifier = Modifier.widthIn(max = 720.dp)
+                )
+            }
+
+            item {
                 Text(
                     text = stringResource(R.string.gpa_breakdown_title),
                     style = MaterialTheme.typography.titleSmall,

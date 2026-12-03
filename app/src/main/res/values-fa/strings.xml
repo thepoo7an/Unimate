@@ -350,4 +350,27 @@
     <string name="settings_error_report_clear_button">پاک کردن گزارش‌ها</string>
     <string name="settings_error_report_share_subject">گزارش خطای UniMate</string>
     <string name="settings_error_report_share_chooser">ارسال گزارش خطا با…</string>
+
+    <!-- Target GPA Solver -->
+    <string name="gpa_target_title">محاسبه‌گر نمره هدف</string>
+    <string name="gpa_target_desc">معدل موردنظر این ترم را وارد کنید تا میانگین نمره لازم در دروس در حال گذراندن محاسبه شود.</string>
+    <string name="gpa_target_input_label">معدل هدف (از %1$s)</string>
+    <string name="gpa_target_achievable">برای رسیدن به %1$s، به میانگین %2$s در %3$s واحد باقی‌مانده نیاز دارید (حداکثر ممکن: %4$s).</string>
+    <string name="gpa_target_already_achieved">با نمرات فعلی، حتی با حداقل نمره نیز به %1$s می‌رسید (سقف ممکن: %2$s).</string>
+    <string name="gpa_target_unachievable">با %1$s واحد باقی‌مانده قابل دستیابی نیست (نیاز به %2$s • بیشترین معدل ممکن: %3$s).</string>
+    <string name="gpa_target_no_remaining">درسِ در حال گذراندنِ مؤثر در معدل برای محاسبه باقی نمانده است.</string>
+    <string name="gpa_target_invalid">لطفاً عددی معتبر بین ۰ تا %1$s وارد کنید.</string>
+
+    <!-- Smart Timeline & Semester Intelligence -->
+    <string name="dashboard_week_odd_badge">هفته %1$s • فرد</string>
+    <string name="dashboard_week_even_badge">هفته %1$s • زوج</string>
+    <string name="dashboard_semester_progress_label">پیشرفت ترم: %1$s٪</string>
+    <string name="dashboard_exam_cluster_title">هشدار تراکم امتحانات</string>
+    <string name="dashboard_exam_cluster_desc">امتحان «%1$s» و «%2$s» تنها %3$s ساعت فاصله دارند.</string>
+    <string name="dashboard_timeline_title">خط زمانی هوشمند (۷ روز آینده)</string>
+    <string name="dashboard_timeline_empty">رویداد کلاسی، امتحان یا ددلاین نزدیکی در ۷ روز آینده ثبت نشده است.</string>
+    <string name="dashboard_timeline_class_badge">کلاس</string>
+    <string name="dashboard_timeline_overdue_badge">عقب‌افتاده</string>
+    <string name="dashboard_timeline_today_prefix">امروز</string>
+    <string name="dashboard_timeline_mark_done">انجام شد</string>
 </resources>

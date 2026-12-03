@@ -189,6 +189,213 @@ export function calculateGpaOverview({
   };
 }
 
+export function calculateTargetSemesterGpa(courses, targetGpa, gradingRules) {
+  const eligible = (courses || []).filter(
+    (c) => c && c.deletedAt == null && c.countInGpa && c.units > 0 && c.status !== 'DROPPED',
+  );
+
+  let completedUnits = 0;
+  let completedWeighted = 0;
+  let remainingUnits = 0;
+
+  for (const course of eligible) {
+    if (course.status === 'IN_PROGRESS') {
+      remainingUnits += course.units;
+    } else if (typeof course.finalGrade === 'number' && Number.isFinite(course.finalGrade)) {
+      completedUnits += course.units;
+      completedWeighted += course.finalGrade * course.units;
+    }
+  }
+
+  if (!Number.isFinite(targetGpa) || targetGpa < 0 || targetGpa > gradingRules.maxGrade) {
+    return {
+      status: 'INVALID_TARGET',
+      targetGpa,
+      requiredAverageGrade: null,
+      maxAchievableGpa: null,
+      remainingUnits,
+      completedUnits,
+    };
+  }
+
+  if (remainingUnits <= 0) {
+    return {
+      status: 'NO_REMAINING_COURSES',
+      targetGpa,
+      requiredAverageGrade: null,
+      maxAchievableGpa: completedUnits > 0 ? completedWeighted / completedUnits : null,
+      remainingUnits: 0,
+      completedUnits,
+    };
+  }
+
+  const totalUnits = completedUnits + remainingUnits;
+  const maxAchievableGpa = (completedWeighted + gradingRules.maxGrade * remainingUnits) / totalUnits;
+  const rawRequired = (targetGpa * totalUnits - completedWeighted) / remainingUnits;
+
+  let status = 'UNACHIEVABLE';
+  let requiredAverageGrade = rawRequired;
+  if (rawRequired <= 1e-9) {
+    status = 'ALREADY_ACHIEVED';
+    requiredAverageGrade = 0;
+  } else if (rawRequired <= gradingRules.maxGrade + 1e-9) {
+    status = 'ACHIEVABLE';
+    requiredAverageGrade = Math.min(gradingRules.maxGrade, Math.max(0, rawRequired));
+  }
+
+  return {
+    status,
+    targetGpa,
+    requiredAverageGrade,
+    maxAchievableGpa,
+    remainingUnits,
+    completedUnits,
+  };
+}
+
+export function computeSemesterIntelligence({
+  activeSemester,
+  allCourses = [],
+  sessions = [],
+  assessments = [],
+  tasks = [],
+  nowMillis = Date.now(),
+  todayStartMillis,
+  todayDayIndex,
+  semesterStartDayMillis = null,
+}) {
+  const HOUR_MILLIS = 60 * 60 * 1000;
+  const CLUSTER_THRESHOLD = 48 * HOUR_MILLIS;
+  const WINDOW_END = todayStartMillis + 7 * DAY_MILLIS;
+  const TOMORROW_START = todayStartMillis + DAY_MILLIS;
+
+  const activeAll = (allCourses || []).filter((c) => c.deletedAt == null);
+  const allCourseMap = new Map(activeAll.map((c) => [c.id, c]));
+  const activeNonDropped = activeSemester
+    ? activeAll.filter((c) => c.semesterId === activeSemester.id && c.status !== 'DROPPED')
+    : [];
+  const activeCourseMap = new Map(activeNonDropped.map((c) => [c.id, c]));
+
+  let academicWeekNumber = null;
+  let academicWeekParity = null;
+  let semesterProgressFraction = 0;
+
+  if (activeSemester && activeSemester.deletedAt == null) {
+    const startDay = semesterStartDayMillis ?? activeSemester.startDate;
+    if (todayStartMillis >= startDay) {
+      const daysElapsed = Math.floor((todayStartMillis - startDay) / DAY_MILLIS);
+      academicWeekNumber = Math.floor(daysElapsed / 7) + 1;
+      academicWeekParity = academicWeekNumber % 2 === 1 ? 'ODD' : 'EVEN';
+    }
+    const duration = activeSemester.endDate - activeSemester.startDate;
+    if (duration > 0) {
+      semesterProgressFraction = Math.max(0, Math.min(1, (nowMillis - activeSemester.startDate) / duration));
+    }
+  }
+
+  const upcomingActiveExams = (assessments || [])
+    .filter((a) => a.deletedAt == null && a.date >= todayStartMillis && activeCourseMap.has(a.courseId))
+    .map((exam) => ({
+      exam,
+      ts: exam.date + Math.max(0, Math.min(1439, exam.startTime || 0)) * 60_000,
+    }))
+    .sort((a, b) => a.ts - b.ts);
+
+  let examClusterAlert = null;
+  let clusterPairs = 0;
+  for (let i = 0; i < upcomingActiveExams.length - 1; i += 1) {
+    const first = upcomingActiveExams[i];
+    const second = upcomingActiveExams[i + 1];
+    const diff = second.ts - first.ts;
+    if (diff >= 0 && diff <= CLUSTER_THRESHOLD) {
+      clusterPairs += 1;
+      if (!examClusterAlert) {
+        examClusterAlert = {
+          firstCourseName: activeCourseMap.get(first.exam.courseId)?.name || first.exam.title,
+          secondCourseName: activeCourseMap.get(second.exam.courseId)?.name || second.exam.title,
+          hoursBetween: Math.max(1, Math.round(diff / HOUR_MILLIS)),
+          clusteredPairCount: 1,
+        };
+      }
+    }
+  }
+  if (examClusterAlert && clusterPairs > 1) {
+    examClusterAlert.clusteredPairCount = clusterPairs;
+  }
+
+  const smartTimeline = [];
+  for (const s of sessions || []) {
+    if (
+      s.deletedAt == null &&
+      s.dayOfWeek === todayDayIndex &&
+      activeCourseMap.has(s.courseId) &&
+      (academicWeekParity == null || s.weekType === 'EVERY' || s.weekType === academicWeekParity)
+    ) {
+      const course = activeCourseMap.get(s.courseId);
+      smartTimeline.push({
+        id: `class_${s.id}`,
+        type: 'CLASS',
+        title: course.name,
+        courseName: course.name,
+        sortTimestampMillis: todayStartMillis + Math.max(0, Math.min(1439, s.startTime || 0)) * 60_000,
+        minuteOfDay: s.startTime,
+        isToday: true,
+        isOverdue: false,
+        location: s.location || null,
+        seatNumber: null,
+        taskId: null,
+      });
+    }
+  }
+
+  for (const { exam, ts } of upcomingActiveExams) {
+    if (ts < WINDOW_END) {
+      smartTimeline.push({
+        id: `exam_${exam.id}`,
+        type: 'EXAM',
+        title: exam.title,
+        courseName: activeCourseMap.get(exam.courseId)?.name || null,
+        sortTimestampMillis: ts,
+        minuteOfDay: exam.startTime,
+        isToday: exam.date >= todayStartMillis && exam.date < TOMORROW_START,
+        isOverdue: ts < nowMillis,
+        location: exam.location || null,
+        seatNumber: exam.seatNumber || null,
+        taskId: null,
+      });
+    }
+  }
+
+  for (const task of tasks || []) {
+    if (task.deletedAt == null && !task.isDone && task.deadline != null && task.deadline < WINDOW_END) {
+      const course = task.courseId ? allCourseMap.get(task.courseId) : null;
+      smartTimeline.push({
+        id: `task_${task.id}`,
+        type: 'TASK',
+        title: task.title,
+        courseName: course?.name || null,
+        sortTimestampMillis: task.deadline,
+        minuteOfDay: null,
+        isToday: task.deadline >= todayStartMillis && task.deadline < TOMORROW_START,
+        isOverdue: task.deadline < nowMillis,
+        location: null,
+        seatNumber: null,
+        taskId: task.id,
+      });
+    }
+  }
+
+  smartTimeline.sort((a, b) => a.sortTimestampMillis - b.sortTimestampMillis);
+
+  return {
+    academicWeekNumber,
+    academicWeekParity,
+    semesterProgressFraction,
+    examClusterAlert,
+    smartTimeline: smartTimeline.slice(0, 6),
+  };
+}
+
 export function weeksOverlap(first, second) {
   return first === 'EVERY' || second === 'EVERY' || first === second;
 }

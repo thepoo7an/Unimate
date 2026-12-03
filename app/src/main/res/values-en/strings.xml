@@ -350,4 +350,27 @@
     <string name="settings_error_report_clear_button">Clear reports</string>
     <string name="settings_error_report_share_subject">UniMate Error Report</string>
     <string name="settings_error_report_share_chooser">Share error report via…</string>
+
+    <!-- Target GPA Solver -->
+    <string name="gpa_target_title">Target GPA Solver</string>
+    <string name="gpa_target_desc">Enter your target semester GPA to compute the required average across remaining courses.</string>
+    <string name="gpa_target_input_label">Target GPA (out of %1$s)</string>
+    <string name="gpa_target_achievable">To reach %1$s, you need an average of %2$s across %3$s remaining units (max possible: %4$s).</string>
+    <string name="gpa_target_already_achieved">With current grades, you already clear %1$s (max possible: %2$s).</string>
+    <string name="gpa_target_unachievable">Not reachable with %1$s remaining units (requires %2$s • max possible: %3$s).</string>
+    <string name="gpa_target_no_remaining">No remaining in-progress GPA courses in this semester.</string>
+    <string name="gpa_target_invalid">Enter a valid number between 0 and %1$s.</string>
+
+    <!-- Smart Timeline & Semester Intelligence -->
+    <string name="dashboard_week_odd_badge">Week %1$s • Odd</string>
+    <string name="dashboard_week_even_badge">Week %1$s • Even</string>
+    <string name="dashboard_semester_progress_label">Term progress: %1$s%%</string>
+    <string name="dashboard_exam_cluster_title">Tight Exam Schedule</string>
+    <string name="dashboard_exam_cluster_desc">\"%1$s\" and \"%2$s\" exams are only %3$s hours apart.</string>
+    <string name="dashboard_timeline_title">Smart Timeline (Next 7 Days)</string>
+    <string name="dashboard_timeline_empty">No classes, exams, or deadlines scheduled in the next 7 days.</string>
+    <string name="dashboard_timeline_class_badge">Class</string>
+    <string name="dashboard_timeline_overdue_badge">Overdue</string>
+    <string name="dashboard_timeline_today_prefix">Today</string>
+    <string name="dashboard_timeline_mark_done">Mark done</string>
 </resources>
