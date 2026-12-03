@@ -1,4 +1,5 @@
 {
+  "id": "./",
   "name": "UniMate — یونی‌میت",
   "short_name": "UniMate",
   "description": "دستیار دانشجویی آفلاین‌محور برای برنامه هفتگی، معدل، غیبت و تقویم امتحانات",
@@ -6,8 +7,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#0B0E14",
-  "theme_color": "#12161F",
+  "background_color": "#090C12",
+  "theme_color": "#090C12",
   "icons": [
     {
       "src": "./icons/icon-192.png",

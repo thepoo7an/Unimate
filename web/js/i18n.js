@@ -160,6 +160,8 @@ export const STRINGS = {
     gpaTrendTitle: 'روند پیشرفت معدل در ترم‌ها',
     gpaTrendPeak: 'بیشترین: {v}',
     gpaTrendEmpty: 'با ثبت نمره در ترم‌ها، نمودار روند معدل اینجا نمایش داده می‌شود.',
+    gpaBreakdownTitle: 'ریز نمرات و تاثیر دروس ترم',
+    gpaBreakdownNoGrade: 'نمره ثبت نشده',
 
     calendarTitle: 'تقویم و کارها',
     tabExams: 'امتحانات',
@@ -396,6 +398,8 @@ export const STRINGS = {
     gpaTrendTitle: 'Semester-wise GPA Trend',
     gpaTrendPeak: 'Peak: {v}',
     gpaTrendEmpty: 'Add graded courses across semesters to chart your GPA trend.',
+    gpaBreakdownTitle: 'Semester Course Breakdown',
+    gpaBreakdownNoGrade: 'Not graded yet',
 
     calendarTitle: 'Calendar & Tasks',
     tabExams: 'Exams',

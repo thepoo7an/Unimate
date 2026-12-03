@@ -32,9 +32,17 @@ let taskFilter = 'PENDING';
 let whatIfGrades = {};
 let targetGpaInput = '';
 let noteSearchQuery = '';
+let selectedViewSemesterId = null;
 let settingsFeedback = null;
 let backupFeedback = null;
 let deferredInstallPrompt = null;
+
+function resolveSelectedSemester(semesters) {
+  return semesters.find((s) => s.id === selectedViewSemesterId)
+    || semesters.find((s) => s.isActive)
+    || semesters[0]
+    || null;
+}
 
 const ACCENT_PALETTE_DARK = ['#38bdf8', '#818cf8', '#34d399', '#fbbf24', '#c084fc', '#fb7185'];
 const ACCENT_PALETTE_LIGHT = ['#0284c7', '#4f46e5', '#059669', '#d97706', '#9333ea', '#e11d48'];
@@ -858,7 +866,7 @@ function renderCourses(root) {
   const l = lang();
   const c = cal();
   const semesters = store.getActiveSemesters();
-  const activeSem = store.getActiveSemester();
+  const activeSem = resolveSelectedSemester(semesters);
   const allAttendance = store.getActiveAttendance();
   const rules = store.state.preferences.gradingRules;
 
@@ -901,7 +909,7 @@ function renderCourses(root) {
         <div>
           <div class="row-wrap">
             <strong>${esc(fmtNum(activeSem.title))}</strong>
-            <span class="badge badge-primary">${esc(s.coursesActiveBadge)}</span>
+            ${activeSem.isActive ? `<span class="badge badge-primary">${esc(s.coursesActiveBadge)}</span>` : ''}
           </div>
           <p class="muted small">${esc(formatDate(activeSem.startDate, l, c))} – ${esc(formatDate(activeSem.endDate, l, c))}</p>
         </div>
@@ -910,6 +918,14 @@ function renderCourses(root) {
           <button class="btn btn-primary" id="c-add-course">+ ${esc(s.coursesAddCourse)}</button>
         </div>
       </section>
+
+      ${semesters.length > 1 ? `
+        <div class="chip-row">
+          ${semesters.map((sem) => `
+            <button class="chip ${sem.id === activeSem.id ? 'selected' : ''}" data-csem="${esc(sem.id)}">${esc(fmtNum(sem.title))}</button>
+          `).join('')}
+        </div>
+      ` : ''}
 
       <section class="card card-between">
         <div class="stack-sm">
@@ -981,6 +997,12 @@ function renderCourses(root) {
     </div>
   `;
 
+  root.querySelectorAll('[data-csem]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedViewSemesterId = btn.getAttribute('data-csem');
+      render();
+    });
+  });
   document.getElementById('c-manage-sems').addEventListener('click', () => openSemestersListModal(semesters));
   document.getElementById('c-add-course').addEventListener('click', () => openCourseModal(null, activeSem.id, rules.maxGrade));
   root.querySelectorAll('[data-cfilter]').forEach((btn) => {
@@ -1286,7 +1308,7 @@ function renderGpa(root) {
   const s = t();
   const l = lang();
   const semesters = store.getActiveSemesters();
-  const activeSem = store.getActiveSemester();
+  const activeSem = resolveSelectedSemester(semesters);
   const allCourses = store.getActiveCourses();
   const rules = store.state.preferences.gradingRules;
 
@@ -1301,14 +1323,21 @@ function renderGpa(root) {
   const trendPoints = buildTrendPoints(semesters, allCourses, rules, activeSem?.id || null, whatIfGrades);
   const peakGpa = trendPoints.length > 0 ? Math.max(...trendPoints.map((p) => p.gpa)) : null;
 
-  const inProgress = activeSem
-    ? allCourses.filter((c) => c.semesterId === activeSem.id && c.status === 'IN_PROGRESS' && c.countInGpa && c.units > 0)
-    : [];
+  const semCoursesAll = activeSem ? allCourses.filter((c) => c.semesterId === activeSem.id) : [];
+  const inProgress = semCoursesAll.filter((c) => c.status === 'IN_PROGRESS' && c.countInGpa && c.units > 0);
 
   const fmtGpa = (val) => (val == null ? '--.--' : fmtNum(val.toFixed(2)));
 
   root.innerHTML = `
     <div class="stack">
+      ${semesters.length > 1 ? `
+        <div class="chip-row">
+          ${semesters.map((sem) => `
+            <button class="chip ${sem.id === activeSem?.id ? 'selected' : ''}" data-gpasem="${esc(sem.id)}">${esc(fmtNum(sem.title))}</button>
+          `).join('')}
+        </div>
+      ` : ''}
+
       <div class="grid-2">
         <section class="card">
           <p class="muted small">${esc(s.gpaSemesterLabel)}</p>
@@ -1392,8 +1421,40 @@ function renderGpa(root) {
         </label>
         <div id="gpa-target-result"></div>
       </section>
+
+      ${semCoursesAll.length > 0 ? `
+        <section class="card stack-sm">
+          <div class="section-header">
+            ${iconBadge('📚', 'var(--primary)')}
+            <h3>${esc(s.gpaBreakdownTitle)}</h3>
+          </div>
+          <div class="stack-sm">
+            ${semCoursesAll.map((c) => {
+              const eff = c.status === 'IN_PROGRESS' ? whatIfGrades[c.id] : c.finalGrade;
+              const impact = overview.semesterImpactByCourseId[c.id];
+              const gradeTxt = eff != null ? `${fmtNum(Number(eff).toFixed(2))} / ${fmtNum(rules.maxGrade)}` : s.gpaBreakdownNoGrade;
+              return `
+                <div class="subcard accent-stripe card-between" style="border-inline-start-color:${courseAccent(c.id)}">
+                  <div>
+                    <strong>${esc(fmtNum(c.name))}</strong>
+                    <p class="muted small">${esc(fmtNum(c.units))} ${esc(s.gpaUnits)}${!c.countInGpa ? ` • ${esc(s.courseExcludedBadge)}` : ''}${impact != null ? ` • ${esc(s.gpaImpact)}: ${impact >= 0 ? '+' : ''}${esc(fmtNum(impact.toFixed(2)))}` : ''}</p>
+                  </div>
+                  <span class="badge ${eff != null ? 'badge-primary' : 'badge-neutral'}">${esc(gradeTxt)}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+      ` : ''}
     </div>
   `;
+
+  root.querySelectorAll('[data-gpasem]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      selectedViewSemesterId = btn.getAttribute('data-gpasem');
+      render();
+    });
+  });
 
   const semCourses = activeSem ? allCourses.filter((c) => c.semesterId === activeSem.id) : [];
   const updateTargetBox = () => {
@@ -1691,6 +1752,7 @@ function renderTasksTab(container) {
               <div>
                 <strong class="${tk.isDone ? 'strike muted' : ''}">${esc(fmtNum(tk.title))}</strong>
                 <p class="muted small">${course ? `${esc(fmtNum(course.name))} • ` : ''}${tk.deadline ? esc(formatDate(tk.deadline, l, c)) : ''}</p>
+                ${tk.notes ? `<p class="muted small pre-wrap">${esc(tk.notes)}</p>` : ''}
               </div>
             </label>
             <div class="row-wrap">
@@ -2121,7 +2183,18 @@ function initShell() {
   }
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    });
+    navigator.serviceWorker
+      .register('./sw.js', { updateViaCache: 'none' })
+      .then((reg) => {
+        reg.update().catch(() => {});
+      })
+      .catch(() => {});
   }
 
   render();

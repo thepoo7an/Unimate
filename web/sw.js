@@ -1,4 +1,4 @@
-const CACHE_NAME = 'unimate-web-v2';
+const CACHE_NAME = 'unimate-web-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -28,18 +28,47 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
+function isStaticBinaryAsset(url) {
+  return url.pathname.includes('/fonts/') || url.pathname.includes('/icons/');
+}
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Cache-first for heavy static fonts & icons; network-first for HTML/CSS/JS so updates appear immediately online
+  if (isStaticBinaryAsset(url)) {
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).then((response) => {
+          if (response && response.status === 200) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return response;
+        });
+      }),
+    );
+    return;
+  }
+
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).then((response) => {
-        if (response && response.status === 200 && response.type === 'basic') {
+    fetch(event.request)
+      .then((response) => {
+        if (response && response.status === 200) {
           const clone = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
         }
         return response;
-      }).catch(() => caches.match('./index.html'));
-    }),
+      })
+      .catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html'))),
   );
 });
