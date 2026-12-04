@@ -2,5 +2,5 @@
   "name": "UniMate",
   "description": "دستیار دانشجویی آفلاین‌محور برای دانشجویان دانشگاه‌های ایران (برنامه کلاسی، معدل، غیبت و تقویم امتحانات)",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }

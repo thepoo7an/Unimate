@@ -28,6 +28,9 @@
 
 - **آدرس وب اپ**: `https://thepoo7an.github.io/Unimate/`
 - **راه‌اندازی یک‌باره در گیت‌هاب**: در مخزن گیت‌هاب به مسیر **Settings -> Pages -> Build and deployment** بروید و **Source** را روی **GitHub Actions** قرار دهید.
+- **شماره نسخه وب**: در **تنظیمات → نسخه وب‌اپ** نمایش داده می‌شود و از فایل `web/version.js` خوانده می‌شود. هر بار که وب را منتشر می‌کنید، این شماره را افزایش دهید.
+- **بروزرسانی**: وقتی نسخه جدید آماده باشد، نواری پایین صفحه نمایش داده می‌شود و تا وقتی شما دکمه «بارگذاری نسخه جدید» را نزنید، صفحه خودکار رفرش نمی‌شود.
+- **نکته مهم**: گردش‌کار `pages.yml` فقط از شاخه `main` منتشر می‌کند. تغییرات وب روی شاخه‌های دیگر (مثل `arena/...`) تا merge شدن در `main` روی آدرس GitHub Pages دیده نمی‌شوند.
 - **نصب روی گوشی بدون نیاز به APK / Keystore**: پس از باز کردن آدرس بالا در کروم (اندروید) یا سافاری (آیفون)، گزینه **Add to Home Screen / Install app** را بزنید تا اپ مانند یک برنامه مستقل روی گوشی نصب شود و با Service Worker به‌صورت آفلاین نیز کار کند.
 - **سازگاری کامل با بکاپ اندروید**: فایل‌های پشتیبان JSON (`schemaVersion = 1`) بین نسخه اندروید و نسخه وب کاملاً قابل جابه‌جایی هستند.
 
@@ -48,14 +51,8 @@
 
 ## ساخت پروژه از خط فرمان بدون Android Studio (CLI Build)
 
-### ۱. ساخت یا بروزرسانی Gradle Wrapper بدون نیاز به Android Studio
-اگر در محیط لوکال خود فایل‌های Gradle Wrapper را ندارید، با داشتن Gradle روی سیستم (مثلاً از طریق SDKMAN یا پکیج‌منیجر) دستور زیر را در ریشه پروژه اجرا کنید تا `gradlew`، `gradlew.bat` و `gradle/wrapper/gradle-wrapper.jar` ساخته شوند و سپس آن‌ها را commit کنید:
-
-```bash
-gradle wrapper --gradle-version 9.3.1
-chmod +x ./gradlew
-git add gradlew gradlew.bat gradle/wrapper/
-```
+### ۱. Gradle Wrapper
+فایل‌های `gradlew`، `gradlew.bat` و `gradle/wrapper/gradle-wrapper.jar` از قبل در مخزن قرار دارند و نیازی به ساخت دوباره نیست (نسخه Gradle: `9.3.1`).
 
 ### ۲. اجرای تست‌ها و ساخت Debug APK
 ```bash
@@ -108,10 +105,9 @@ base64 -w 0 unimate-release.jks
 
 ## تصاویر برنامه (Screenshots)
 
-> اسکرین‌شات‌های واقعی از گوشی در مسیر `docs/screenshots/` قرار می‌گیرند.
+> اسکرین‌شات‌های واقعی از گوشی به‌زودی در مسیر `docs/screenshots/` (با نام‌های `dashboard.png`، `timetable.png`، `courses.png`، `gpa.png`، `calendar_tasks.png`، `settings.png`) اضافه می‌شوند.
 
-| داشبورد (Dashboard) | برنامه هفتگی (Timetable) | مدیریت دروس (Courses) |
-| :---: | :---: | :---: |
+---: | :---: | :---: |
 | ![Dashboard](docs/screenshots/dashboard.png) | ![Timetable](docs/screenshots/timetable.png) | ![Courses](docs/screenshots/courses.png) |
 
 | محاسبه‌گر معدل (GPA) | تقویم و کارها (Calendar & Tasks) | تنظیمات و پشتیبان‌گیری (Settings) |

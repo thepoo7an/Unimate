@@ -31,7 +31,7 @@ jobs:
       - name: Run Web tests and syntax checks
         run: |
           node --test web/tests/domain.test.mjs
-          node --check web/js/app.js web/js/domain.js web/js/i18n.js web/js/jalali.js web/js/store.js web/sw.js
+          node --check web/js/app.js web/js/domain.js web/js/i18n.js web/js/jalali.js web/js/store.js web/version.js web/sw.js
           node -e "JSON.parse(require('fs').readFileSync('web/manifest.webmanifest', 'utf8'));"
 
       - name: Setup GitHub Pages
