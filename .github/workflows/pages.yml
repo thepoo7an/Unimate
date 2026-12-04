@@ -30,8 +30,14 @@ jobs:
 
       - name: Run Web tests and syntax checks
         run: |
-          node --test web/tests/domain.test.mjs
-          node --check web/js/app.js web/js/domain.js web/js/i18n.js web/js/jalali.js web/js/store.js web/sw.js
+          node --test web/tests/domain.test.mjs web/tests/reminders.test.mjs
+          # node --check on a .js file does not reliably parse ES modules (a real syntax error
+          # slipped through before), so check each module as .mjs and bundle the app with esbuild.
+          mkdir -p /tmp/webcheck
+          for f in web/js/*.js; do cp "$f" "/tmp/webcheck/$(basename "$f" .js).mjs" && node --check "/tmp/webcheck/$(basename "$f" .js).mjs"; done
+          node --check web/sw.js
+          node --check web/version.js
+          npx --yes esbuild@0.23.1 web/js/app.js --bundle --format=esm --outfile=/tmp/webcheck/app.bundle.js --log-level=warning
           node -e "JSON.parse(require('fs').readFileSync('web/manifest.webmanifest', 'utf8'));"
 
       - name: Setup GitHub Pages

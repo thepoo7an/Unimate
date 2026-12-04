@@ -1,13 +1,23 @@
-const CACHE_NAME = 'unimate-web-v4';
+// Service worker for the UniMate web PWA.
+// Strategy:
+//  - Static binaries (fonts/icons): cache-first.
+//  - Everything else (HTML/CSS/JS/manifest): network-first, falling back to cache offline.
+// Updates: a new worker installs and then WAITS. The page shows an "update available"
+// banner and only activates the new worker when the user asks (SKIP_WAITING).
+importScripts('./version.js');
+
+const VERSION = self.UNIMATE_WEB_VERSION;
+const CACHE_NAME = `unimate-web-${VERSION}`;
 const ASSETS = [
   './',
   './index.html',
-  './styles.css?v=20261203',
-  './manifest.webmanifest?v=20261203',
+  './version.js',
+  './styles.css',
+  './manifest.webmanifest',
   './fonts/vazirmatn.ttf',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './js/app.js?v=20261203',
+  './js/app.js',
   './js/domain.js',
   './js/i18n.js',
   './js/jalali.js',
@@ -15,16 +25,16 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting()),
-  );
+  // Do NOT skipWaiting here: the user confirms the update from the page banner.
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)));
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))),
-    ).then(() => self.clients.claim()),
+    caches
+      .keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
   );
 });
 
@@ -34,8 +44,27 @@ self.addEventListener('message', (event) => {
   }
 });
 
+// Tapping a task reminder focuses the open app, or opens it.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      if (clients.length) return clients[0].focus();
+      return self.clients.openWindow('./index.html');
+    }),
+  );
+});
+
 function isStaticBinaryAsset(url) {
   return url.pathname.includes('/fonts/') || url.pathname.includes('/icons/');
+}
+
+function putInCache(request, response) {
+  if (response && response.status === 200) {
+    const clone = response.clone();
+    caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+  }
+  return response;
 }
 
 self.addEventListener('fetch', (event) => {
@@ -47,13 +76,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       caches.match(event.request, { ignoreSearch: true }).then((cached) => {
         if (cached) return cached;
-        return fetch(event.request).then((response) => {
-          if (response && response.status === 200) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          }
-          return response;
-        });
+        return fetch(event.request).then((response) => putInCache(event.request, response));
       }),
     );
     return;
@@ -61,13 +84,7 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     fetch(event.request, { cache: 'no-store' })
-      .then((response) => {
-        if (response && response.status === 200) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return response;
-      })
+      .then((response) => putInCache(event.request, response))
       .catch(() =>
         caches.match(event.request, { ignoreSearch: true }).then((cached) => cached || caches.match('./index.html')),
       ),
