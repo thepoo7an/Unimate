@@ -74,7 +74,7 @@ function timeGreeting(s) {
 }
 
 function iconBadge(symbol, color, bgAlpha = '0.16') {
-  return `<span class="icon-badge" style="color:${color};background:color-mix(in srgb, ${color} ${Math.round(Number(bgAlpha) * 100)}%, transparent)" aria-hidden="true">${symbol}</span>`;
+  return `<span class="icon-badge" style="color:${color};background:var(--surface-container-high);background:color-mix(in srgb, ${color} ${Math.round(Number(bgAlpha) * 100)}%, transparent)" aria-hidden="true">${symbol}</span>`;
 }
 
 function renderCircularRingSvg(percent, valueText, subText, strokeColor = 'var(--tertiary)', large = false) {
@@ -2061,6 +2061,10 @@ function renderSettings(root) {
             <input type="file" id="b-import-file" accept=".json,application/json" class="sr-only" />
           </label>
         </div>
+        <div class="card-between" style="padding-top:8px;border-top:1px solid var(--outline)">
+          <span class="badge badge-neutral">${esc(s.settingsWebVersion)}</span>
+          <button class="btn btn-ghost" id="b-force-update">${esc(s.settingsWebForceUpdate)}</button>
+        </div>
       </section>
     </div>
   `;
@@ -2150,6 +2154,24 @@ function renderSettings(root) {
       });
     });
   });
+
+  document.getElementById('b-force-update').addEventListener('click', async () => {
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister()));
+      }
+    } catch {
+      // Ignore cache API errors on restricted origins
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set('v', String(Date.now()));
+    window.location.replace(url.toString());
+  });
 }
 
 function initShell() {
@@ -2192,6 +2214,18 @@ function initShell() {
     navigator.serviceWorker
       .register('./sw.js', { updateViaCache: 'none' })
       .then((reg) => {
+        if (reg.waiting) {
+          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        }
+        reg.addEventListener('updatefound', () => {
+          const worker = reg.installing;
+          if (!worker) return;
+          worker.addEventListener('statechange', () => {
+            if (worker.state === 'installed' && navigator.serviceWorker.controller) {
+              worker.postMessage({ type: 'SKIP_WAITING' });
+            }
+          });
+        });
         reg.update().catch(() => {});
       })
       .catch(() => {});

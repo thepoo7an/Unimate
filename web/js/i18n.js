@@ -236,6 +236,8 @@ export const STRINGS = {
     settingsRestoreSuccess: 'بازیابی نسخه پشتیبان با موفقیت انجام شد.',
     settingsExportSuccess: 'فایل پشتیبان JSON ذخیره شد.',
     settingsBackupError: 'فایل انتخاب‌شده معتبر نیست یا ساختار آن ناسازگار است.',
+    settingsWebVersion: 'نسخه وب‌اپ: ۲.۲ (هم‌تراز با APK)',
+    settingsWebForceUpdate: 'بروزرسانی و پاک‌سازی کش نسخه وب',
   },
   ENGLISH: {
     appName: 'UniMate',
@@ -474,5 +476,7 @@ export const STRINGS = {
     settingsRestoreSuccess: 'Backup restored successfully.',
     settingsExportSuccess: 'JSON backup downloaded.',
     settingsBackupError: 'The selected file is not a valid UniMate backup.',
+    settingsWebVersion: 'Web PWA Build: v2.2 (Synced with APK)',
+    settingsWebForceUpdate: 'Force Update & Clear Web Cache',
   },
 };
