@@ -8,6 +8,15 @@ import {
   shouldShowBackupReminder,
 } from './domain.js';
 import { STRINGS } from './i18n.js';
+import { clearErrorReports, formatErrorReports, installErrorLogger, readErrorReports } from './errorlog.js';
+import {
+  REMINDER_OPTIONS,
+  combineDeadline,
+  dueReminders,
+  isAttachmentTooLarge,
+  reminderKey,
+  toTimeInputValue,
+} from './reminders.js';
 import {
   formatDate,
   formatDigits,
@@ -21,6 +30,7 @@ import {
 import { UniMateStore } from './store.js';
 
 const store = new UniMateStore();
+installErrorLogger(window, localStorage, window.UNIMATE_WEB_VERSION || 'unknown');
 
 let currentRoute = 'dashboard';
 let selectedDay = saturdayFirstDayIndex();
@@ -429,7 +439,7 @@ function renderDashboard(root) {
       ${cluster ? `
         <section class="alert-error clickable" id="dash-cluster-alert">
           <strong>⚠️ ${esc(s.dashboardExamClusterTitle)}</strong>
-          <p class="small">${esc(fmtNum(`${cluster.firstCourseName} / ${cluster.secondCourseName} (${cluster.hoursBetween} ${s.dashboardExamClusterHours})`)}</p>
+          <p class="small">${esc(fmtNum(`${cluster.firstCourseName} / ${cluster.secondCourseName} (${cluster.hoursBetween} ${s.dashboardExamClusterHours})`))}</p>
         </section>
       ` : ''}
 
@@ -1751,7 +1761,7 @@ function renderTasksTab(container) {
               <input type="checkbox" data-toggle-task="${esc(tk.id)}" ${tk.isDone ? 'checked' : ''} />
               <div>
                 <strong class="${tk.isDone ? 'strike muted' : ''}">${esc(fmtNum(tk.title))}</strong>
-                <p class="muted small">${course ? `${esc(fmtNum(course.name))} • ` : ''}${tk.deadline ? esc(formatDate(tk.deadline, l, c)) : ''}</p>
+                <p class="muted small">${course ? `${esc(fmtNum(course.name))} • ` : ''}${tk.deadline ? esc(formatDate(tk.deadline, l, c)) : ''}${tk.reminderMinutesBefore != null && !tk.isDone ? ` • <span class="badge badge-neutral">${esc(s.taskReminderBadge)}</span>` : ''}</p>
                 ${tk.notes ? `<p class="muted small pre-wrap">${esc(tk.notes)}</p>` : ''}
               </div>
             </label>
@@ -1811,6 +1821,16 @@ function openTaskModal(existing, courses) {
         <input type="date" id="m-tk-date" value="${esc(dateIso)}" />
       </label>
       <label class="field">
+        <span>${esc(s.taskTimeLabel)}</span>
+        <input type="time" id="m-tk-time" value="${esc(toTimeInputValue(existing?.deadline))}" />
+      </label>
+      <label class="field">
+        <span>${esc(s.taskReminderLabel)}</span>
+        <select id="m-tk-reminder">
+          ${REMINDER_OPTIONS.map((o) => `<option value="${o.value ?? ''}" ${(existing?.reminderMinutesBefore ?? null) === o.value ? 'selected' : ''}>${esc(s[o.labelKey])}</option>`).join('')}
+        </select>
+      </label>
+      <label class="field">
         <span>${esc(s.taskNotesLabel)}</span>
         <textarea id="m-tk-notes" rows="3">${esc(existing?.notes || '')}</textarea>
       </label>
@@ -1831,7 +1851,14 @@ function openTaskModal(existing, courses) {
         return;
       }
       const dateStr = box.querySelector('#m-tk-date').value;
-      const deadline = dateStr ? fromIsoDateInputValue(dateStr) : null;
+      const deadline = dateStr ? combineDeadline(dateStr, box.querySelector('#m-tk-time').value) : null;
+      const reminderRaw = box.querySelector('#m-tk-reminder').value;
+      const reminderMinutesBefore = reminderRaw === '' ? null : Number(reminderRaw);
+      if (reminderMinutesBefore != null && deadline == null) {
+        errEl.textContent = s.taskReminderNeedsDeadline;
+        errEl.classList.remove('hidden');
+        return;
+      }
       store.upsertTask({
         id: existing?.id || null,
         courseId: box.querySelector('#m-tk-course').value || null,
@@ -1839,6 +1866,7 @@ function openTaskModal(existing, courses) {
         notes: box.querySelector('#m-tk-notes').value.trim(),
         deadline,
         isDone: existing?.isDone || false,
+        reminderMinutesBefore,
       });
       close();
       render();
@@ -1901,6 +1929,7 @@ function renderNotesTab(container) {
               </div>
             </div>
             ${n.content ? `<p class="muted small pre-wrap">${esc(n.content)}</p>` : ''}
+            ${n.attachment ? `<p class="small"><a class="btn btn-ghost" href="${esc(n.attachment.dataUrl)}" download="${esc(n.attachment.name)}">📎 ${esc(s.noteAttachOpen)}: ${esc(n.attachment.name)}</a></p>` : ''}
           </div>
         `;
       }).join('');
@@ -1926,6 +1955,15 @@ function renderNotesTab(container) {
   document.getElementById('cal-add-note').addEventListener('click', () => openNoteModal(null, courses));
 }
 
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
 function openNoteModal(existing, courses) {
   const s = t();
   openModal(`
@@ -1946,6 +1984,12 @@ function openNoteModal(existing, courses) {
         <span>${esc(s.noteContentLabel)}</span>
         <textarea id="m-nt-content" rows="5">${esc(existing?.content || '')}</textarea>
       </label>
+      <label class="field">
+        <span>${esc(s.noteAttachLabel)}</span>
+        <input type="file" id="m-nt-file" />
+      </label>
+      ${existing?.attachment ? `<p class="small muted" id="m-nt-current">${esc(s.noteAttachCurrent)}: ${esc(existing.attachment.name)} <button type="button" class="btn btn-ghost" id="m-nt-remove-att">${esc(s.noteAttachRemove)}</button></p>` : ''}
+      <p id="m-nt-err" class="error-text hidden"></p>
       <div class="modal-actions">
         <button class="btn btn-ghost" id="m-cancel">${esc(s.actionCancel)}</button>
         <button class="btn btn-primary" id="m-save">${esc(s.actionSave)}</button>
@@ -1953,14 +1997,41 @@ function openNoteModal(existing, courses) {
     </div>
   `, (box, close) => {
     box.querySelector('#m-cancel').addEventListener('click', close);
-    box.querySelector('#m-save').addEventListener('click', () => {
+    // undefined = keep existing attachment, null = remove, object = replace.
+    let attachment;
+    let pendingRead = null;
+    const errEl = box.querySelector('#m-nt-err');
+    box.querySelector('#m-nt-file').addEventListener('change', (ev) => {
+      const file = ev.target.files?.[0];
+      attachment = undefined;
+      pendingRead = null;
+      errEl.classList.add('hidden');
+      if (!file) return;
+      if (isAttachmentTooLarge(file.size)) {
+        errEl.textContent = s.noteAttachTooBig;
+        errEl.classList.remove('hidden');
+        ev.target.value = '';
+        return;
+      }
+      pendingRead = readFileAsDataUrl(file).then((dataUrl) => {
+        attachment = { name: file.name, type: file.type || 'application/octet-stream', size: file.size, dataUrl };
+        box.querySelector('#m-nt-current')?.classList.add('hidden');
+      });
+    });
+    box.querySelector('#m-nt-remove-att')?.addEventListener('click', (ev) => {
+      attachment = null;
+      ev.currentTarget.parentElement.classList.add('hidden');
+    });
+    box.querySelector('#m-save').addEventListener('click', async () => {
       const title = box.querySelector('#m-nt-title').value.trim();
       if (!title) return;
+      if (pendingRead) await pendingRead;
       store.upsertNote({
         id: existing?.id || null,
         courseId: box.querySelector('#m-nt-course').value || null,
         title,
         content: box.querySelector('#m-nt-content').value.trim(),
+        attachment,
       });
       close();
       render();
@@ -2046,6 +2117,28 @@ function renderSettings(root) {
         </div>
       </section>
 
+      <section class="card stack-sm" id="reminders-section">
+        <div class="section-header">
+          ${iconBadge('⏰', 'var(--tertiary)')}
+          <h3>${esc(s.reminderSettingsTitle)}</h3>
+        </div>
+        <p class="muted small">${esc(reminderStatusText(s))}</p>
+        ${reminderPermissionSupported() && Notification.permission === 'default' ? `<div class="row-wrap"><button class="btn btn-primary" id="r-enable-notif">${esc(s.reminderEnableButton)}</button></div>` : ''}
+      </section>
+
+      <section class="card stack-sm">
+        <div class="section-header">
+          ${iconBadge('🛠️', 'var(--error)')}
+          <h3>${esc(s.errorReportTitle)}</h3>
+        </div>
+        <p class="muted small">${esc(s.errorReportDesc)}</p>
+        <p class="small strong">${esc(s.errorReportCount)}: ${esc(fmtNum(readErrorReports(localStorage).length))}</p>
+        <div class="row-wrap">
+          <button class="btn btn-tonal" id="err-share" ${readErrorReports(localStorage).length ? '' : 'disabled'}>${esc(s.errorReportShare)}</button>
+          <button class="btn btn-danger-ghost" id="err-clear" ${readErrorReports(localStorage).length ? '' : 'disabled'}>${esc(s.errorReportClear)}</button>
+        </div>
+      </section>
+
       <section class="card stack-sm">
         <div class="section-header">
           ${iconBadge('💾', 'var(--tertiary)')}
@@ -2068,6 +2161,17 @@ function renderSettings(root) {
       </section>
     </div>
   `;
+
+  document.getElementById('r-enable-notif')?.addEventListener('click', async () => {
+    if (!reminderPermissionSupported()) return;
+    await Notification.requestPermission();
+    render();
+  });
+  document.getElementById('err-share')?.addEventListener('click', shareErrorReports);
+  document.getElementById('err-clear')?.addEventListener('click', () => {
+    clearErrorReports(localStorage);
+    render();
+  });
 
   root.querySelectorAll('[data-lang]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -2214,6 +2318,104 @@ function setupServiceWorker() {
     .catch(() => {});
 }
 
+// ---------- Task reminders ----------
+const ANNOUNCED_KEY = 'unimate_web_announced_reminders';
+
+function reminderPermissionSupported() {
+  return typeof window.Notification !== 'undefined';
+}
+
+function reminderStatusText(s) {
+  if (!reminderPermissionSupported()) return s.reminderUnsupportedText;
+  if (Notification.permission === 'granted') return s.reminderEnabledText;
+  if (Notification.permission === 'denied') return s.reminderDeniedText;
+  return s.reminderNotSetText;
+}
+
+function loadAnnouncedReminders() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(ANNOUNCED_KEY) || '[]'));
+  } catch {
+    return new Set();
+  }
+}
+
+function saveAnnouncedReminders(set) {
+  localStorage.setItem(ANNOUNCED_KEY, JSON.stringify([...set].slice(-500)));
+}
+
+async function deliverReminder(task) {
+  const s = t();
+  const body = `${task.title} — ${formatDate(task.deadline, lang(), cal())}`;
+  if (reminderPermissionSupported() && Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+    try {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) {
+        await reg.showNotification(s.reminderNotifTitle, { body, tag: reminderKey(task), icon: './icons/icon-192.png' });
+        return true;
+      }
+    } catch {
+      // fall through to the in-app toast
+    }
+  }
+  if (!document.hidden) {
+    showToast(`${s.reminderInAppText}: ${body}`);
+    return true;
+  }
+  return false; // hidden tab without permission: retry once the app is visible
+}
+
+async function checkReminders() {
+  const announced = loadAnnouncedReminders();
+  const due = dueReminders(store.getActiveTasks(), Date.now(), announced);
+  if (!due.length) return;
+  let changed = false;
+  for (const task of due) {
+    if (await deliverReminder(task)) {
+      announced.add(reminderKey(task));
+      changed = true;
+    }
+  }
+  if (changed) saveAnnouncedReminders(announced);
+}
+
+function showToast(text) {
+  const toast = document.getElementById('toast');
+  toast.textContent = text;
+  toast.classList.remove('hidden');
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => toast.classList.add('hidden'), 8000);
+}
+
+function startReminderLoop() {
+  checkReminders();
+  setInterval(checkReminders, 30000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkReminders();
+  });
+}
+
+async function shareErrorReports() {
+  const s = t();
+  const reports = readErrorReports(localStorage);
+  if (!reports.length) return;
+  const text = formatErrorReports(reports);
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: s.errorReportShareSubject, text });
+      return;
+    } catch {
+      // cancelled or unsupported: fall back to download
+    }
+  }
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'unimate-error-report.txt';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 function initShell() {
   document.querySelectorAll('[data-nav-route]').forEach((btn) => {
     btn.addEventListener('click', () => navigate(btn.getAttribute('data-nav-route')));
@@ -2248,6 +2450,7 @@ function initShell() {
     setupServiceWorker();
   }
 
+  startReminderLoop();
   render();
 }
 

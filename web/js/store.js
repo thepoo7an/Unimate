@@ -342,11 +342,23 @@ export class UniMateStore {
     this.save();
   }
 
-  upsertTask({ id, courseId, title, notes, deadline, isDone }) {
+  upsertTask({ id, courseId, title, notes, deadline, isDone, reminderMinutesBefore = null }) {
     const now = Date.now();
+    const reminder = deadline == null ? null : reminderMinutesBefore;
     if (id) {
       this.state.tasks = this.state.tasks.map((t) =>
-        t.id === id ? { ...t, courseId, title, notes, deadline, isDone: Boolean(isDone), updatedAt: now } : t,
+        t.id === id
+          ? {
+              ...t,
+              courseId,
+              title,
+              notes,
+              deadline,
+              isDone: Boolean(isDone),
+              reminderMinutesBefore: reminder,
+              updatedAt: now,
+            }
+          : t,
       );
     } else {
       this.state.tasks.push({
@@ -356,7 +368,7 @@ export class UniMateStore {
         notes: notes || '',
         deadline: deadline ?? null,
         isDone: Boolean(isDone),
-        reminderMinutesBefore: null,
+        reminderMinutesBefore: reminder,
         createdAt: now,
         updatedAt: now,
         deletedAt: null,
@@ -382,19 +394,25 @@ export class UniMateStore {
     this.save();
   }
 
-  upsertNote({ id, courseId, title, content }) {
+  /**
+   * attachment: undefined = keep existing, null = remove, object = replace.
+   * Shape: { name, type, size, dataUrl }.
+   */
+  upsertNote({ id, courseId, title, content, attachment }) {
     const now = Date.now();
     if (id) {
-      this.state.studyNotes = this.state.studyNotes.map((n) =>
-        n.id === id ? { ...n, courseId: courseId || null, title, content, updatedAt: now } : n,
-      );
+      this.state.studyNotes = this.state.studyNotes.map((n) => {
+        if (n.id !== id) return n;
+        const nextAttachment = attachment === undefined ? (n.attachment ?? null) : attachment;
+        return { ...n, courseId: courseId || null, title, content, attachment: nextAttachment, updatedAt: now };
+      });
     } else {
       this.state.studyNotes.push({
         id: createId(),
         courseId: courseId || null,
         title,
         content: content || '',
-        fileUri: null,
+        attachment: attachment ?? null,
         createdAt: now,
         updatedAt: now,
         deletedAt: null,

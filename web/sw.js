@@ -44,6 +44,17 @@ self.addEventListener('message', (event) => {
   }
 });
 
+// Tapping a task reminder focuses the open app, or opens it.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+      if (clients.length) return clients[0].focus();
+      return self.clients.openWindow('./index.html');
+    }),
+  );
+});
+
 function isStaticBinaryAsset(url) {
   return url.pathname.includes('/fonts/') || url.pathname.includes('/icons/');
 }
