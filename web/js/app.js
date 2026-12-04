@@ -8,6 +8,7 @@ import {
   shouldShowBackupReminder,
 } from './domain.js';
 import { STRINGS } from './i18n.js';
+import { createAttachmentStore, createIndexedDbBackend } from './attachments.js';
 import { clearErrorReports, formatErrorReports, installErrorLogger, readErrorReports } from './errorlog.js';
 import {
   REMINDER_OPTIONS,
@@ -31,6 +32,15 @@ import { UniMateStore } from './store.js';
 
 const store = new UniMateStore();
 installErrorLogger(window, localStorage, window.UNIMATE_WEB_VERSION || 'unknown');
+const attachments = createAttachmentStore(createIndexedDbBackend());
+
+/** One-time move of attachment file data from localStorage state into IndexedDB. */
+async function migrateInlineAttachments() {
+  const notes = store.state.studyNotes || [];
+  if (!notes.some((n) => n.attachment && n.attachment.dataUrl)) return;
+  store.state.studyNotes = await attachments.externalize(notes);
+  store.save();
+}
 
 let currentRoute = 'dashboard';
 let selectedDay = saturdayFirstDayIndex();
@@ -1929,7 +1939,7 @@ function renderNotesTab(container) {
               </div>
             </div>
             ${n.content ? `<p class="muted small pre-wrap">${esc(n.content)}</p>` : ''}
-            ${n.attachment ? `<p class="small"><a class="btn btn-ghost" href="${esc(n.attachment.dataUrl)}" download="${esc(n.attachment.name)}">📎 ${esc(s.noteAttachOpen)}: ${esc(n.attachment.name)}</a></p>` : ''}
+            ${n.attachment ? `<p class="small"><button class="btn btn-ghost" data-open-att="${esc(n.attachment.id || '')}">📎 ${esc(s.noteAttachOpen)}: ${esc(n.attachment.name)}</button></p>` : ''}
           </div>
         `;
       }).join('');
@@ -1939,10 +1949,15 @@ function renderNotesTab(container) {
       btn.addEventListener('click', () => openNoteModal(notes.find((x) => x.id === btn.getAttribute('data-edit-note')), courses));
     });
     listBox.querySelectorAll('[data-del-note]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
+        const note = notes.find((x) => x.id === btn.getAttribute('data-del-note'));
         store.deleteNote(btn.getAttribute('data-del-note'));
+        if (note?.attachment?.id) await attachments.remove(note.attachment.id);
         render();
       });
+    });
+    listBox.querySelectorAll('[data-open-att]').forEach((btn) => {
+      btn.addEventListener('click', () => openStoredAttachment(btn.getAttribute('data-open-att')));
     });
   };
 
@@ -1953,6 +1968,15 @@ function renderNotesTab(container) {
     paintNotes();
   });
   document.getElementById('cal-add-note').addEventListener('click', () => openNoteModal(null, courses));
+}
+
+async function openStoredAttachment(id) {
+  const data = await attachments.load(id);
+  if (!data) return;
+  const a = document.createElement('a');
+  a.href = data.dataUrl;
+  a.download = data.name;
+  a.click();
 }
 
 function readFileAsDataUrl(file) {
@@ -2026,13 +2050,22 @@ function openNoteModal(existing, courses) {
       const title = box.querySelector('#m-nt-title').value.trim();
       if (!title) return;
       if (pendingRead) await pendingRead;
+      const previousId = existing?.attachment?.id || null;
+      let nextAttachment = attachment;
+      if (attachment && attachment.dataUrl) {
+        nextAttachment = await attachments.save(attachment);
+      }
       store.upsertNote({
         id: existing?.id || null,
         courseId: box.querySelector('#m-nt-course').value || null,
         title,
         content: box.querySelector('#m-nt-content').value.trim(),
-        attachment,
+        attachment: nextAttachment,
       });
+      // Remove the old file only after the note has been saved with the new one.
+      if (previousId && nextAttachment !== undefined && (nextAttachment === null || nextAttachment.id !== previousId)) {
+        await attachments.remove(previousId);
+      }
       close();
       render();
     });
@@ -2216,8 +2249,9 @@ function renderSettings(root) {
     render();
   });
 
-  document.getElementById('b-export').addEventListener('click', () => {
-    const { json } = store.exportBackupJson();
+  document.getElementById('b-export').addEventListener('click', async () => {
+    const inlineNotes = await attachments.inline(store.state.studyNotes || []);
+    const { json } = store.exportBackupJson(inlineNotes);
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -2249,8 +2283,10 @@ function renderSettings(root) {
       </div>
     `, (box, close) => {
       box.querySelector('#m-cancel').addEventListener('click', close);
-      box.querySelector('#m-confirm').addEventListener('click', () => {
+      box.querySelector('#m-confirm').addEventListener('click', async () => {
         store.restoreFromSnapshot(inspection.snapshot);
+        store.state.studyNotes = await attachments.externalize(store.state.studyNotes || []);
+        store.save();
         whatIfGrades = {};
         backupFeedback = { error: false, text: s.settingsRestoreSuccess };
         close();
@@ -2452,6 +2488,7 @@ function initShell() {
 
   startReminderLoop();
   render();
+  migrateInlineAttachments().then(() => render()).catch(() => {});
 }
 
 initShell();

@@ -30,7 +30,7 @@ jobs:
 
       - name: Run Web tests and syntax checks
         run: |
-          node --test web/tests/domain.test.mjs web/tests/reminders.test.mjs
+          node --test web/tests/domain.test.mjs web/tests/reminders.test.mjs web/tests/shared-fixtures.test.mjs web/tests/attachments.test.mjs
           # node --check on a .js file does not reliably parse ES modules (a real syntax error
           # slipped through before), so check each module as .mjs and bundle the app with esbuild.
           mkdir -p /tmp/webcheck

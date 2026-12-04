@@ -1,0 +1,57 @@
+{
+  "_comment": "Shared academic test cases. Both the Android (Kotlin) and the Web (JS) implementations must produce these results. Values are computed by hand from the documented rules, not copied from either implementation.",
+  "defaultGradingRules": {
+    "passingGrade": 10.0,
+    "maxGrade": 20.0,
+    "probationThreshold": 12.0,
+    "totalSessionsPerCourse": 16,
+    "maxAbsences": 3,
+    "repeatedCoursePolicy": "LATEST"
+  },
+  "semesterGpa": [
+    {
+      "name": "weighted average of passed courses, dropped course excluded",
+      "courses": [
+        { "id": "a", "units": 3, "status": "PASSED", "finalGrade": 16, "countInGpa": true },
+        { "id": "b", "units": 2, "status": "PASSED", "finalGrade": 12, "countInGpa": true },
+        { "id": "c", "units": 4, "status": "DROPPED", "finalGrade": 20, "countInGpa": true }
+      ],
+      "expected": { "gpa": 14.4, "gradedUnits": 5, "gradedCourseCount": 2, "isProbation": false }
+    },
+    {
+      "name": "single course below probation threshold",
+      "courses": [
+        { "id": "x", "units": 3, "status": "PASSED", "finalGrade": 10, "countInGpa": true }
+      ],
+      "expected": { "gpa": 10, "gradedUnits": 3, "gradedCourseCount": 1, "isProbation": true }
+    },
+    {
+      "name": "course excluded from GPA is ignored",
+      "courses": [
+        { "id": "y", "units": 2, "status": "PASSED", "finalGrade": 18, "countInGpa": false }
+      ],
+      "expected": { "gpa": null, "gradedUnits": 0, "gradedCourseCount": 0, "isProbation": false }
+    }
+  ],
+  "attendance": [
+    {
+      "name": "two absences of three allowed: warning",
+      "absent": 2,
+      "expected": { "absentCount": 2, "remainingAbsences": 1, "alertLevel": "WARNING" }
+    },
+    {
+      "name": "four absences of three allowed: exceeded",
+      "absent": 4,
+      "expected": { "absentCount": 4, "remainingAbsences": 0, "alertLevel": "EXCEEDED" }
+    },
+    {
+      "name": "no absences: safe",
+      "absent": 0,
+      "expected": { "absentCount": 0, "remainingAbsences": 3, "alertLevel": "SAFE" }
+    }
+  ],
+  "jalali": [
+    { "gregorian": [2026, 3, 21], "jalali": [1405, 1, 1] },
+    { "gregorian": [2025, 3, 20], "jalali": [1403, 12, 30] }
+  ]
+}

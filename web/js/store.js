@@ -430,8 +430,11 @@ export class UniMateStore {
     this.save();
   }
 
-  exportBackupJson() {
-    const result = encodeBackup(this.state);
+  /** studyNotesOverride: notes with inline attachment data (see attachments.inline). */
+  exportBackupJson(studyNotesOverride) {
+    const result = encodeBackup(
+      studyNotesOverride ? { ...this.state, studyNotes: studyNotesOverride } : this.state,
+    );
     this.state.lastBackupExportAt = Date.now();
     this.save();
     return result;
