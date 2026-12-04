@@ -59,3 +59,14 @@ jobs:
           name: unimate-web-preview-${{ github.event.pull_request.number }}
           path: web
           retention-days: 14
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ github.event.pull_request.number }}
+          path: |
+            web/e2e/playwright-report
+            web/e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 7
