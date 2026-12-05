@@ -1,0 +1,72 @@
+name: Web PR checks
+
+on:
+  pull_request:
+    paths:
+      - 'web/**'
+      - 'shared/**'
+      - '.github/workflows/web-pr.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  web-checks:
+    name: Unit tests, browser tests, preview artifact
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Unit tests
+        run: |
+          node --test web/tests/domain.test.mjs web/tests/reminders.test.mjs web/tests/shared-fixtures.test.mjs web/tests/attachments.test.mjs web/tests/design-parity.test.mjs
+
+      - name: Bundle app (catches broken imports and syntax)
+        run: npx --yes esbuild@0.23.1 web/js/app.js --bundle --format=esm --outfile=/tmp/app.bundle.js --log-level=warning
+
+      - name: Require a web version bump when web code changes
+        run: |
+          if git diff --quiet origin/${{ github.base_ref }}...HEAD -- web/js web/index.html web/styles.css web/sw.js; then
+            echo "No web runtime changes."
+          elif git diff --quiet origin/${{ github.base_ref }}...HEAD -- web/version.js; then
+            echo "::error::web/version.js was not bumped. Update UNIMATE_WEB_VERSION."
+            exit 1
+          fi
+
+      - name: Install browser test dependencies
+        run: npm install --prefix web/e2e
+
+      - name: Install Chromium
+        run: npx --prefix web/e2e playwright install --with-deps chromium
+
+      - name: Browser tests
+        env:
+          CI: 'true'
+        run: npm test --prefix web/e2e
+
+      - name: Upload web preview artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: unimate-web-preview-${{ github.event.pull_request.number }}
+          path: web
+          retention-days: 14
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-${{ github.event.pull_request.number }}
+          path: |
+            web/e2e/playwright-report
+            web/e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 7

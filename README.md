@@ -32,6 +32,7 @@
 - **بروزرسانی**: وقتی نسخه جدید آماده باشد، نواری پایین صفحه نمایش داده می‌شود و تا وقتی شما دکمه «بارگذاری نسخه جدید» را نزنید، صفحه خودکار رفرش نمی‌شود.
 - **یادآور تکالیف (هم‌تراز با APK)**: برای هر تکلیف ددلاین (تاریخ + ساعت) و یادآور (در زمان ددلاین، ۱۵ دقیقه، ۱ ساعت یا ۱ روز قبل) تنظیم کنید. با فعال‌سازی اعلان در **تنظیمات → یادآور تکالیف**، یادآور به‌صورت اعلان مرورگر/PWA و در غیر این صورت به‌صورت پیام داخل برنامه نمایش داده می‌شود. **محدودیت:** وقتی برنامه کاملاً بسته است یادآوری ارسال نمی‌شود؛ این قابلیت نیازمند سرور Push است (فاز ۳).
 - **پیوست فایل در یادداشت‌ها**: هر یادداشت می‌تواند یک فایل تا ۵۱۲ کیلوبایت داشته باشد (داخل خود داده برنامه ذخیره می‌شود و در پشتیبان JSON هم هست).
+- **فایل‌های پیوست در IndexedDB**: فایل‌های یادداشت‌ها در IndexedDB ذخیره می‌شوند نه در `localStorage`، و در بکاپ JSON به‌صورت کامل داخل فایل قرار می‌گیرند.
 - **گزارش خطای محلی**: آخرین ۵ خطای برنامه فقط روی همین دستگاه ذخیره می‌شود و از **تنظیمات** قابل اشتراک‌گذاری یا پاک‌سازی است. هیچ‌چیز به اینترنت ارسال نمی‌شود.
 - **نکته مهم**: گردش‌کار `pages.yml` فقط از شاخه `main` منتشر می‌کند. تغییرات وب روی شاخه‌های دیگر (مثل `arena/...`) تا merge شدن در `main` روی آدرس GitHub Pages دیده نمی‌شوند.
 - **نصب روی گوشی بدون نیاز به APK / Keystore**: پس از باز کردن آدرس بالا در کروم (اندروید) یا سافاری (آیفون)، گزینه **Add to Home Screen / Install app** را بزنید تا اپ مانند یک برنامه مستقل روی گوشی نصب شود و با Service Worker به‌صورت آفلاین نیز کار کند.
@@ -118,6 +119,12 @@ base64 -w 0 unimate-release.jks
 | ![GPA](docs/screenshots/gpa.png) | ![Calendar & Tasks](docs/screenshots/calendar_tasks.png) | ![Settings](docs/screenshots/settings.png) |
 
 ---
+
+## Testing (Web)
+- واحد: `node --test web/tests/domain.test.mjs web/tests/reminders.test.mjs web/tests/shared-fixtures.test.mjs web/tests/attachments.test.mjs`
+- مرورگر (Playwright): `npm install --prefix web/e2e && npx --prefix web/e2e playwright install chromium && npm test --prefix web/e2e`
+- هر PR که کد وب را تغییر دهد باید `UNIMATE_WEB_VERSION` را در `web/version.js` افزایش دهد؛ CI این را بررسی می‌کند. نسخه پیش‌نمایش هر PR به‌صورت artifact در GitHub Actions ذخیره می‌شود.
+- منطق مشترک با اندروید در `shared/fixtures/academic.json` تعریف شده است (جزئیات در `docs/SHARED_FIXTURES.md`).
 
 ## Privacy & License
 - Read the [Privacy Policy (Persian & English)](docs/PRIVACY.md).
