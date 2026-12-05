@@ -28,7 +28,7 @@ jobs:
 
       - name: Unit tests
         run: |
-          node --test web/tests/domain.test.mjs web/tests/reminders.test.mjs web/tests/shared-fixtures.test.mjs web/tests/attachments.test.mjs
+          node --test web/tests/domain.test.mjs web/tests/reminders.test.mjs web/tests/shared-fixtures.test.mjs web/tests/attachments.test.mjs web/tests/design-parity.test.mjs
 
       - name: Bundle app (catches broken imports and syntax)
         run: npx --yes esbuild@0.23.1 web/js/app.js --bundle --format=esm --outfile=/tmp/app.bundle.js --log-level=warning
