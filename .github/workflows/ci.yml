@@ -42,3 +42,69 @@ jobs:
           name: unimate-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+  release-size:
+    name: Release build (R8) and size report
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x ./gradlew
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Generate throwaway release keystore (CI only, not a real signing key)
+        run: |
+          keytool -genkeypair -keystore "${{ runner.temp }}/ci-release.jks" -storepass ciPass123 -alias upload -keypass ciPass123 -keyalg RSA -keysize 2048 -validity 3 -dname "CN=CI Only,O=CI,C=US"
+
+      - name: Build baseline release APK (R8 off)
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/ci-release.jks
+          STORE_PASSWORD: ciPass123
+          KEY_PASSWORD: ciPass123
+        run: ./gradlew assembleRelease -Punimate.disableR8=true --stacktrace
+
+      - name: Keep baseline APK
+        run: cp app/build/outputs/apk/release/app-release.apk "${{ runner.temp }}/baseline.apk"
+
+      - name: Build R8 release APK
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/ci-release.jks
+          STORE_PASSWORD: ciPass123
+          KEY_PASSWORD: ciPass123
+        run: ./gradlew assembleRelease --stacktrace
+
+      - name: Report APK size
+        run: |
+          base=$(stat -c %s "${{ runner.temp }}/baseline.apk")
+          r8=$(stat -c %s app/build/outputs/apk/release/app-release.apk)
+          saved=$(( base - r8 ))
+          pct=$(awk -v b="$base" -v r="$r8" 'BEGIN { printf "%.1f", (b - r) * 100 / b }')
+          {
+            echo "## Release APK size"
+            echo ""
+            echo "| Build | Bytes | MB |"
+            echo "|---|---:|---:|"
+            echo "| Without R8 | $base | $(awk -v b=$base 'BEGIN{printf "%.2f", b/1048576}') |"
+            echo "| With R8 + resource shrinking | $r8 | $(awk -v b=$r8 'BEGIN{printf "%.2f", b/1048576}') |"
+            echo ""
+            echo "Saved: $saved bytes (${pct}%)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload R8 mapping for crash deobfuscation
+        uses: actions/upload-artifact@v4
+        with:
+          name: unimate-r8-mapping
+          path: app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: warn

@@ -1,21 +1,21 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Project ProGuard / R8 rules. Release builds use proguard-android-optimize.txt plus this file.
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Keep source file names and line numbers so release crash reports stay readable
+# (use the mapping.txt from the release build to deobfuscate names).
+-keepattributes SourceFile,LineNumberTable,*Annotation*,InnerClasses,Signature,EnclosingMethod,AnnotationDefault
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Enum values()/valueOf() are called by name (Room type converters use SyncStatus.valueOf, etc.).
+-keepclassmembers enum * {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# kotlinx.serialization: backup files (JsonBackupManager) and navigation routes (AppRoute)
+# are @Serializable. Keep their generated serializers and companions so they still round-trip.
+-keepclassmembers class com.thepoo7an.unimate.** {
+    *** Companion;
+}
+-keepclasseswithmembers class com.thepoo7an.unimate.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep,includedescriptorclasses class com.thepoo7an.unimate.**$$serializer { *; }
