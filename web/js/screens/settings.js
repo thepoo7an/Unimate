@@ -4,6 +4,7 @@ import { cal, esc, fmtNum, iconBadge, lang, t } from '../core/format.js';
 import { openModal, render } from '../core/shell.js';
 import { attachments, store, ui } from '../core/state.js';
 import { reminderPermissionSupported, reminderStatusText } from '../features/task-reminders.js';
+import { buildIcs } from '../planning.js';
 
 export function renderSettings(root) {
   const s = t();
@@ -107,6 +108,18 @@ export function renderSettings(root) {
 
       <section class="card stack-sm">
         <div class="section-header">
+          ${iconBadge('📅', 'var(--secondary)')}
+          <h3>${esc(s.icsTitle)}</h3>
+        </div>
+        <p class="muted small">${esc(s.icsDesc)}</p>
+        ${ui.icsFeedback ? `<p class="primary-text small">${esc(ui.icsFeedback)}</p>` : ''}
+        <div class="row-wrap">
+          <button class="btn btn-primary" id="ics-export">${esc(s.icsButton)}</button>
+        </div>
+      </section>
+
+      <section class="card stack-sm">
+        <div class="section-header">
           ${iconBadge('💾', 'var(--tertiary)')}
           <h3>${esc(s.settingsBackup)}</h3>
         </div>
@@ -179,6 +192,25 @@ export function renderSettings(root) {
   document.getElementById('r-reset').addEventListener('click', () => {
     store.resetGradingRules();
     ui.settingsFeedback = { error: false, text: s.settingsRulesReset };
+    render();
+  });
+
+  document.getElementById('ics-export').addEventListener('click', () => {
+    const ics = buildIcs({
+      sessions: store.getActiveSessions(),
+      courses: store.getActiveCourses(),
+      assessments: store.getActiveAssessments(),
+      tasks: store.getActiveTasks(),
+      nowMs: Date.now(),
+    });
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `unimate-calendar-${toIsoDateInputValue(Date.now())}.ics`;
+    a.click();
+    URL.revokeObjectURL(url);
+    ui.icsFeedback = s.icsDone;
     render();
   });
 

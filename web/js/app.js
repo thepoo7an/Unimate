@@ -1,6 +1,7 @@
 import { closeModal, navigate, render } from './core/shell.js';
 import { migrateInlineAttachments, store, ui } from './core/state.js';
 import { setupServiceWorker } from './features/service-worker.js';
+import { openSearchModal } from './features/search.js';
 import { startReminderLoop } from './features/task-reminders.js';
 
 export function initShell() {
@@ -8,6 +9,7 @@ export function initShell() {
     btn.addEventListener('click', () => navigate(btn.getAttribute('data-nav-route')));
   });
   document.getElementById('topbar-settings-btn').addEventListener('click', () => navigate('settings'));
+  document.getElementById('topbar-search-btn').addEventListener('click', openSearchModal);
   document.getElementById('topbar-back-btn').addEventListener('click', () => navigate('dashboard'));
   document.getElementById('modal-backdrop').addEventListener('click', (e) => {
     if (e.target.id === 'modal-backdrop') closeModal();

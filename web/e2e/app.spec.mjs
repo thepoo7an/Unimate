@@ -68,3 +68,28 @@ test('backup export triggers a JSON download', async ({ page }) => {
   ]);
   expect(download.suggestedFilename()).toMatch(/^unimate-backup-.*\.json$/);
 });
+
+test('focus tab shows the timer and can start it', async ({ page }) => {
+  await page.goto('./');
+  await navTo(page, 'calendar');
+  await page.locator('[data-cal-tab="FOCUS"]').click();
+  await expect(page.locator('#focus-clock')).toBeVisible();
+  await page.locator('#focus-toggle').click();
+  // Pause again so the test leaves no timer running.
+  await page.locator('#focus-toggle').click();
+  await expect(page.locator('#focus-clock')).toBeVisible();
+});
+
+test('global search opens and reports no results for an unknown query', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#topbar-search-btn').click();
+  await expect(page.locator('#search-input')).toBeVisible();
+  await page.locator('#search-input').fill('zzqqxx');
+  await expect(page.locator('#search-results')).toContainText('موردی پیدا نشد');
+});
+
+test('settings offers the calendar (ICS) export', async ({ page }) => {
+  await page.goto('./');
+  await navTo(page, 'settings');
+  await expect(page.locator('#ics-export')).toBeVisible();
+});

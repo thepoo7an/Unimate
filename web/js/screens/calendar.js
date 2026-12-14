@@ -1,6 +1,8 @@
 import { formatDate, formatTimeOfDay, fromIsoDateInputValue, normalizeDigits, startOfDayMillis, toIsoDateInputValue } from '../jalali.js';
 import { REMINDER_OPTIONS, combineDeadline, isAttachmentTooLarge, toTimeInputValue } from '../reminders.js';
-import { cal, courseAccent, esc, fmtNum, fmtTimeInput, lang, parseTimeInput, t } from '../core/format.js';
+import { cal, courseAccent, esc, fmtNum, fmtTimeInput, lang, parseTimeInput, t, tpl } from '../core/format.js';
+import { buildStudyPlan, daysUntil } from '../planning.js';
+import { renderFocusTab } from './focus.js';
 import { openModal, render } from '../core/shell.js';
 import { attachments, store, ui } from '../core/state.js';
 
@@ -12,6 +14,7 @@ export function renderCalendar(root) {
         <button class="chip ${ui.calendarTab === 'EXAMS' ? 'selected' : ''}" data-cal-tab="EXAMS">${esc(s.tabExams)}</button>
         <button class="chip ${ui.calendarTab === 'TASKS' ? 'selected' : ''}" data-cal-tab="TASKS">${esc(s.tabTasks)}</button>
         <button class="chip ${ui.calendarTab === 'NOTES' ? 'selected' : ''}" data-cal-tab="NOTES">${esc(s.tabNotes)}</button>
+        <button class="chip ${ui.calendarTab === 'FOCUS' ? 'selected' : ''}" data-cal-tab="FOCUS">${esc(s.tabFocus)}</button>
       </div>
       <div id="calendar-tab-body"></div>
     </div>
@@ -26,7 +29,37 @@ export function renderCalendar(root) {
   const body = document.getElementById('calendar-tab-body');
   if (ui.calendarTab === 'EXAMS') renderExamsTab(body);
   else if (ui.calendarTab === 'TASKS') renderTasksTab(body);
+  else if (ui.calendarTab === 'FOCUS') renderFocusTab(body);
   else renderNotesTab(body);
+}
+
+function renderCountdownAndPlan(s, l, c, allExams, courseMap, nowMs) {
+  const upcoming = allExams
+    .filter((e) => e.score == null && daysUntil(e.date, nowMs) >= 0)
+    .sort((a, b) => a.date - b.date || a.startTime - b.startTime);
+  if (upcoming.length === 0) return '';
+  const plan = buildStudyPlan({
+    exams: upcoming.map((e) => ({ id: e.id, courseId: e.courseId, date: e.date, title: e.title })),
+    nowMs,
+  });
+  const countdownRows = upcoming.slice(0, 5).map((e) => {
+    const d = daysUntil(e.date, nowMs);
+    const label = d === 0 ? s.countdownToday : tpl(s.countdownDays, { n: fmtNum(d) });
+    return `<div class="subcard card-between"><span>${esc(courseMap.get(e.courseId)?.name || '')} — ${esc(e.title)}</span><strong>${esc(label)}</strong></div>`;
+  }).join('');
+  const planRows = plan.map((day) => `
+    <div class="subcard card-between">
+      <span>${esc(formatDate(day.dateMs, l, c))}</span>
+      <span class="small">${day.items.length === 0 ? esc(s.planNoItems) : day.items.map((i) => `${esc(courseMap.get(i.courseId)?.name || '')} ${esc(fmtNum(i.minutes))} ${esc(s.focusMinutes)}`).join(' • ')}</span>
+    </div>`).join('');
+  return `
+    <section class="card stack-sm">
+      <div class="section-header"><h3>${esc(s.countdownTitle)}</h3></div>
+      ${countdownRows}
+      <div class="section-header"><h3>${esc(s.planTitle)}</h3></div>
+      <p class="muted small">${esc(s.planDesc)}</p>
+      ${planRows}
+    </section>`;
 }
 
 export function renderExamsTab(container) {
@@ -46,6 +79,7 @@ export function renderExamsTab(container) {
 
   container.innerHTML = `
     <div class="stack-sm">
+      ${renderCountdownAndPlan(s, l, c, allExams, courseMap, nowDay)}
       <div class="card-between">
         <div class="chip-row">
           <button class="chip ${ui.examFilter === 'ALL' ? 'selected' : ''}" data-ef="ALL">${esc(s.examFilterAll)}</button>
@@ -118,6 +152,11 @@ export function openExamModal(existing, courses) {
         <span>${esc(s.examTitleLabel)}</span>
         <input type="text" id="m-ex-title" value="${esc(existing?.title || '')}" />
       </label>
+      <label class="field">
+        <span>${esc(s.examWeightLabel)}</span>
+        <input type="number" id="m-ex-weight" min="0" max="100" step="1" value="${esc(existing?.weight ?? 0)}" />
+        <span class="muted small">${esc(s.examWeightHint)}</span>
+      </label>
       <div class="grid-2">
         <label class="field">
           <span>${esc(s.examDateLabel)}</span>
@@ -163,9 +202,11 @@ export function openExamModal(existing, courses) {
       const maxScore = Number.parseFloat(normalizeDigits(box.querySelector('#m-ex-max').value));
       const scoreRaw = normalizeDigits(box.querySelector('#m-ex-score').value.trim());
       const score = scoreRaw === '' ? null : Number.parseFloat(scoreRaw);
+      const weightRaw = normalizeDigits(box.querySelector('#m-ex-weight').value.trim());
+      const weight = weightRaw === '' ? 0 : Number.parseFloat(weightRaw);
       const errEl = box.querySelector('#m-ex-err');
 
-      if (!title || date == null || startTime == null || !Number.isFinite(maxScore) || maxScore <= 0 || (score != null && (score < 0 || score > maxScore))) {
+      if (!title || date == null || startTime == null || !Number.isFinite(maxScore) || maxScore <= 0 || (score != null && (score < 0 || score > maxScore)) || !Number.isFinite(weight) || weight < 0 || weight > 100) {
         errEl.textContent = s.settingsRulesError;
         errEl.classList.remove('hidden');
         return;
@@ -182,7 +223,7 @@ export function openExamModal(existing, courses) {
         seatNumber: box.querySelector('#m-ex-seat').value.trim(),
         score,
         maxScore,
-        weight: existing?.weight ?? 0,
+        weight,
       });
       close();
       render();
