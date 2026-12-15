@@ -12,4 +12,9 @@
 
 Tests: `web/tests/planning.test.mjs` (ICS, countdown, plan, grade need, focus, search). `web/tests/sw-assets.test.mjs` checks that every shipped file is precached.
 
-Not yet on Android: all of the above are web-only in this release. The Android app needs the same logic in Kotlin, with its own tests, before parity.
+Android status:
+- Calendar export (.ics): done. `domain/calendar/IcsCalendarBuilder.kt`, export button in Settings.
+- Grade needed on remaining exams: done. `domain/usecase/GradeNeedUseCase.kt`, card on the GPA screen.
+- Exam countdown and study plan, focus timer, global search, Android widget: not yet. The web versions are the reference.
+
+Both finished Android pieces have Kotlin unit tests that mirror the web test cases (`IcsCalendarBuilderTest`, `GradeNeedUseCaseTest`). Android CI compiles and runs them. Neither has been checked on a device.
