@@ -397,4 +397,15 @@
     <string name="settings_calendar_export_button">Export calendar (ICS)</string>
     <string name="settings_calendar_export_success">Calendar file saved.</string>
     <string name="settings_calendar_export_failed">Could not save the calendar file.</string>
+    <string name="grade_need_title">Grade needed on remaining exams</string>
+    <string name="grade_need_desc">Pick a course and a target grade. Exam weights must total 100%.</string>
+    <string name="grade_need_target_label">Target grade</string>
+    <string name="grade_need_ok">To reach %1$s you need an average of %2$s out of %3$s (that is %4$s%%) on the remaining exams.</string>
+    <string name="grade_need_no_weights">No exam weights are set for this course.</string>
+    <string name="grade_need_not_hundred">Exam weights total %1$s%%; they must total 100.</string>
+    <string name="grade_need_no_remaining">All exams for this course already have scores.</string>
+    <string name="grade_need_unreachable">This target is not reachable with the scores so far. Best possible: %1$s</string>
+    <string name="grade_need_reached">The target is already reached.</string>
+    <string name="grade_need_invalid">Please enter a valid number.</string>
+    <string name="grade_need_no_courses">Add a course first.</string>
 </resources>

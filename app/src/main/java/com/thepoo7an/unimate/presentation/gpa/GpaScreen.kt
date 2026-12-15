@@ -493,6 +493,13 @@ fun GpaScreen(
             }
 
             item {
+                GradeNeedCard(
+                    language = shellState.language,
+                    modifier = Modifier.widthIn(max = 720.dp)
+                )
+            }
+
+            item {
                 Text(
                     text = stringResource(R.string.gpa_breakdown_title),
                     style = MaterialTheme.typography.titleSmall,
