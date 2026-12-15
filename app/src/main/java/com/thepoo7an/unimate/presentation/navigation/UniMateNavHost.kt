@@ -22,6 +22,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -47,6 +50,8 @@ import com.thepoo7an.unimate.presentation.dashboard.DashboardScreen
 import com.thepoo7an.unimate.presentation.gpa.GpaScreen
 import com.thepoo7an.unimate.presentation.settings.SettingsScreen
 import com.thepoo7an.unimate.presentation.timetable.TimetableScreen
+import com.thepoo7an.unimate.presentation.search.GlobalSearchDialog
+import com.thepoo7an.unimate.presentation.search.destinationRoute
 
 @Composable
 fun UniMateNavHost(
@@ -60,6 +65,7 @@ fun UniMateNavHost(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val isSettingsRoute = currentDestination.isRoute(AppRoute.Settings())
+    var showSearch by rememberSaveable { mutableStateOf(false) }
 
     val navigateTopLevel: (AppRoute) -> Unit = { target ->
         navController.navigate(target) {
@@ -124,6 +130,16 @@ fun UniMateNavHost(
                 }
             }
 
+            if (showSearch) {
+                GlobalSearchDialog(
+                    onDismiss = { showSearch = false },
+                    onOpen = { kind ->
+                        showSearch = false
+                        navigateTopLevel(kind.destinationRoute())
+                    }
+                )
+            }
+
             Scaffold(
                 modifier = Modifier.weight(1f),
                 containerColor = MaterialTheme.colorScheme.background,
@@ -134,7 +150,9 @@ fun UniMateNavHost(
                         subtitle = topBarSubtitle,
                         showBackButton = !useNavigationRail && isSettingsRoute,
                         showSettingsAction = !useNavigationRail && !isSettingsRoute,
+                        showSearchAction = !isSettingsRoute,
                         onBackClick = { navController.popBackStack() },
+                        onSearchClick = { showSearch = true },
                         onSettingsClick = {
                             navController.navigate(AppRoute.Settings()) {
                                 launchSingleTop = true

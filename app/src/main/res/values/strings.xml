@@ -430,4 +430,12 @@
     <string name="focus_total_line">کل: %1$s دقیقه</string>
     <string name="focus_per_course">زمان تمرکز به تفکیک درس</string>
     <string name="focus_empty">هنوز جلسه‌ای ثبت نشده است.</string>
+    <string name="cd_open_search">جستجوی سراسری</string>
+    <string name="global_search_placeholder">جستجو در درس‌ها، تکلیف‌ها، امتحان‌ها و یادداشت‌ها…</string>
+    <string name="global_search_hint">عبارتی وارد کنید تا در همه‌ی بخش‌ها جستجو شود.</string>
+    <string name="global_search_empty">موردی پیدا نشد.</string>
+    <string name="global_search_group_courses">درس‌ها</string>
+    <string name="global_search_group_tasks">تکلیف‌ها</string>
+    <string name="global_search_group_exams">امتحان‌ها</string>
+    <string name="global_search_group_notes">یادداشت‌ها</string>
 </resources>

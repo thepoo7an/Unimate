@@ -430,4 +430,12 @@
     <string name="focus_total_line">Total: %1$s min</string>
     <string name="focus_per_course">Focus time per course</string>
     <string name="focus_empty">No sessions yet.</string>
+    <string name="cd_open_search">Search everywhere</string>
+    <string name="global_search_placeholder">Search courses, tasks, exams and notes…</string>
+    <string name="global_search_hint">Type something to search every section.</string>
+    <string name="global_search_empty">Nothing found.</string>
+    <string name="global_search_group_courses">Courses</string>
+    <string name="global_search_group_tasks">Tasks</string>
+    <string name="global_search_group_exams">Exams</string>
+    <string name="global_search_group_notes">Notes</string>
 </resources>
