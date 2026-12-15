@@ -408,4 +408,11 @@
     <string name="grade_need_reached">The target is already reached.</string>
     <string name="grade_need_invalid">Please enter a valid number.</string>
     <string name="grade_need_no_courses">Add a course first.</string>
+    <string name="study_countdown_title">Exam countdown</string>
+    <string name="study_countdown_today">Today!</string>
+    <string name="study_countdown_days">%1$s days left</string>
+    <string name="study_plan_title">Study plan for the next 7 days</string>
+    <string name="study_plan_desc">About 60 minutes a day is split across courses with upcoming exams; nearer exams get more.</string>
+    <string name="study_plan_free_day">Free day</string>
+    <string name="study_minutes_unit">min</string>
 </resources>

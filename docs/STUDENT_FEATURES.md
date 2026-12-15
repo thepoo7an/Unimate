@@ -15,6 +15,7 @@ Tests: `web/tests/planning.test.mjs` (ICS, countdown, plan, grade need, focus, s
 Android status:
 - Calendar export (.ics): done. `domain/calendar/IcsCalendarBuilder.kt`, export button in Settings.
 - Grade needed on remaining exams: done. `domain/usecase/GradeNeedUseCase.kt`, card on the GPA screen.
-- Exam countdown and study plan, focus timer, global search, Android widget: not yet. The web versions are the reference.
+- Exam countdown and study plan: done. `domain/planning/StudyPlanBuilder.kt`, card at the top of the calendar exams list (`presentation/calendar/ExamCountdownCard.kt`).
+- Focus timer, global search, Android widget: not yet. The web versions are the reference.
 
-Both finished Android pieces have Kotlin unit tests that mirror the web test cases (`IcsCalendarBuilderTest`, `GradeNeedUseCaseTest`). Android CI compiles and runs them. Neither has been checked on a device.
+Both finished Android pieces have Kotlin unit tests that mirror the web test cases (`IcsCalendarBuilderTest`, `GradeNeedUseCaseTest`, `StudyPlanBuilderTest`). Android CI compiles and runs them. Neither has been checked on a device.

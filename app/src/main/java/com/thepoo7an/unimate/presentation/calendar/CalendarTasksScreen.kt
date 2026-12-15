@@ -213,6 +213,17 @@ fun CalendarTasksScreen(
                             )
                         }
                     } else {
+                        item(key = "exam_countdown") {
+                            ExamCountdownCard(
+                                exams = state.exams,
+                                language = shellState.language,
+                                calendarType = shellState.calendarType,
+                                modifier = Modifier
+                                    .widthIn(max = 720.dp)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                            )
+                        }
                         val grouped = state.exams.groupBy { item ->
                             JalaliDateFormatter.formatMonthYear(
                                 epochMillisUtc = item.assessment.date,

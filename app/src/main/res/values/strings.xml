@@ -408,4 +408,11 @@
     <string name="grade_need_reached">هدف هم‌اکنون محقق شده است.</string>
     <string name="grade_need_invalid">مقدار وارد شده معتبر نیست.</string>
     <string name="grade_need_no_courses">ابتدا یک درس اضافه کنید.</string>
+    <string name="study_countdown_title">شمارش معکوس امتحان‌ها</string>
+    <string name="study_countdown_today">امروز!</string>
+    <string name="study_countdown_days">%1$s روز مانده</string>
+    <string name="study_plan_title">برنامه‌ی مطالعه‌ی ۷ روز آینده</string>
+    <string name="study_plan_desc">حدود ۶۰ دقیقه در روز بین درس‌هایی که امتحان نزدیک دارند تقسیم می‌شود؛ امتحان نزدیک‌تر سهم بیشتری می‌گیرد.</string>
+    <string name="study_plan_free_day">روز آزاد</string>
+    <string name="study_minutes_unit">دقیقه</string>
 </resources>
