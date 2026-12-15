@@ -87,6 +87,7 @@ import com.thepoo7an.unimate.presentation.components.UniMateEmptyStateCard
 import com.thepoo7an.unimate.presentation.navigation.AppShellUiState
 import com.thepoo7an.unimate.presentation.theme.CourseAccentColors
 import com.thepoo7an.unimate.presentation.util.JalaliDateFormatter
+import com.thepoo7an.unimate.presentation.focus.FocusTimerSection
 import com.thepoo7an.unimate.presentation.util.PersianDigits
 import java.time.Instant
 import java.time.ZoneId
@@ -177,6 +178,18 @@ fun CalendarTasksScreen(
             }
 
             when (state.selectedSection) {
+                CalendarSection.FOCUS -> {
+                    item(key = "focus_section") {
+                        FocusTimerSection(
+                            language = shellState.language,
+                            modifier = Modifier
+                                .widthIn(max = 720.dp)
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp)
+                        )
+                    }
+                }
+
                 CalendarSection.EXAMS -> {
                     item {
                         LazyRow(

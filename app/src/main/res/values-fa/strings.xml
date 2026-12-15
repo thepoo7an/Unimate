@@ -415,4 +415,19 @@
     <string name="study_plan_desc">حدود ۶۰ دقیقه در روز بین درس‌هایی که امتحان نزدیک دارند تقسیم می‌شود؛ امتحان نزدیک‌تر سهم بیشتری می‌گیرد.</string>
     <string name="study_plan_free_day">روز آزاد</string>
     <string name="study_minutes_unit">دقیقه</string>
+    <string name="calendar_tab_focus">تمرکز</string>
+    <string name="focus_title">تایمر تمرکز (پومودورو)</string>
+    <string name="focus_desc">زمان مطالعه‌ی هر درس را با تایمر ثبت کنید.</string>
+    <string name="focus_mode_work">تمرکز</string>
+    <string name="focus_mode_break">استراحت</string>
+    <string name="focus_start">شروع</string>
+    <string name="focus_pause">توقف موقت</string>
+    <string name="focus_reset">بازنشانی</string>
+    <string name="focus_save_finish">ثبت و پایان</string>
+    <string name="focus_no_course">بدون درس</string>
+    <string name="focus_today_line">امروز: %1$s دقیقه</string>
+    <string name="focus_week_line">این هفته: %1$s دقیقه</string>
+    <string name="focus_total_line">کل: %1$s دقیقه</string>
+    <string name="focus_per_course">زمان تمرکز به تفکیک درس</string>
+    <string name="focus_empty">هنوز جلسه‌ای ثبت نشده است.</string>
 </resources>

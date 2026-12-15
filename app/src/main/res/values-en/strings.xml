@@ -415,4 +415,19 @@
     <string name="study_plan_desc">About 60 minutes a day is split across courses with upcoming exams; nearer exams get more.</string>
     <string name="study_plan_free_day">Free day</string>
     <string name="study_minutes_unit">min</string>
+    <string name="calendar_tab_focus">Focus</string>
+    <string name="focus_title">Focus timer (Pomodoro)</string>
+    <string name="focus_desc">Track study time per course with a timer.</string>
+    <string name="focus_mode_work">Focus</string>
+    <string name="focus_mode_break">Break</string>
+    <string name="focus_start">Start</string>
+    <string name="focus_pause">Pause</string>
+    <string name="focus_reset">Reset</string>
+    <string name="focus_save_finish">Save &amp; finish</string>
+    <string name="focus_no_course">No course</string>
+    <string name="focus_today_line">Today: %1$s min</string>
+    <string name="focus_week_line">This week: %1$s min</string>
+    <string name="focus_total_line">Total: %1$s min</string>
+    <string name="focus_per_course">Focus time per course</string>
+    <string name="focus_empty">No sessions yet.</string>
 </resources>

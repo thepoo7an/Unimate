@@ -29,7 +29,8 @@ import javax.inject.Inject
 enum class CalendarSection(@param:StringRes val labelRes: Int) {
     EXAMS(R.string.calendar_tab_exams),
     TASKS(R.string.calendar_tab_tasks),
-    NOTES(R.string.calendar_tab_notes)
+    NOTES(R.string.calendar_tab_notes),
+    FOCUS(R.string.calendar_tab_focus)
 }
 
 enum class ExamFilter(@param:StringRes val labelRes: Int) {
