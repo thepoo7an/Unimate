@@ -394,4 +394,7 @@
     <string name="timetable_day_sessions_count">%1$s کلاس</string>
     <string name="notes_search_placeholder">جستجو در عنوان، متن یا نام درس…</string>
     <string name="notes_search_empty">یادداشتی با عبارت موردنظر پیدا نشد.</string>
+    <string name="settings_calendar_export_button">خروجی تقویم (ICS)</string>
+    <string name="settings_calendar_export_success">فایل تقویم ذخیره شد.</string>
+    <string name="settings_calendar_export_failed">ذخیره‌ی فایل تقویم انجام نشد.</string>
 </resources>

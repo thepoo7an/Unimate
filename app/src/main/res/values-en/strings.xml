@@ -394,4 +394,7 @@
     <string name="timetable_day_sessions_count">%1$s classes</string>
     <string name="notes_search_placeholder">Search notes by title, content, or course…</string>
     <string name="notes_search_empty">No study notes match your search query.</string>
+    <string name="settings_calendar_export_button">Export calendar (ICS)</string>
+    <string name="settings_calendar_export_success">Calendar file saved.</string>
+    <string name="settings_calendar_export_failed">Could not save the calendar file.</string>
 </resources>
