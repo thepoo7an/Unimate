@@ -107,6 +107,16 @@ fun SettingsScreen(
         }
     }
 
+    val calendarExportViewModel: CalendarExportViewModel = hiltViewModel()
+    val calendarExportState by calendarExportViewModel.state.collectAsStateWithLifecycle()
+    val calendarExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/calendar")
+    ) { uri ->
+        if (uri != null) {
+            calendarExportViewModel.export(uri.toString())
+        }
+    }
+
     val importBackupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -531,6 +541,24 @@ fun SettingsScreen(
                             )
                         }
                         Text(text = stringResource(R.string.settings_backup_export_button))
+                    }
+
+                    OutlinedButton(
+                        onClick = {
+                            calendarExportLauncher.launch("unimate-calendar-${LocalDate.now()}.ics")
+                        },
+                        enabled = calendarExportState != CalendarExportState.Busy,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("settings_export_calendar_button")
+                    ) {
+                        Text(text = stringResource(R.string.settings_calendar_export_button))
+                    }
+
+                    when (calendarExportState) {
+                        CalendarExportState.Done -> Text(text = stringResource(R.string.settings_calendar_export_success))
+                        CalendarExportState.Failed -> Text(text = stringResource(R.string.settings_calendar_export_failed))
+                        else -> Unit
                     }
 
                     OutlinedButton(

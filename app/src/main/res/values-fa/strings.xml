@@ -394,4 +394,18 @@
     <string name="timetable_day_sessions_count">%1$s کلاس</string>
     <string name="notes_search_placeholder">جستجو در عنوان، متن یا نام درس…</string>
     <string name="notes_search_empty">یادداشتی با عبارت موردنظر پیدا نشد.</string>
+    <string name="settings_calendar_export_button">خروجی تقویم (ICS)</string>
+    <string name="settings_calendar_export_success">فایل تقویم ذخیره شد.</string>
+    <string name="settings_calendar_export_failed">ذخیره‌ی فایل تقویم انجام نشد.</string>
+    <string name="grade_need_title">نمره‌ی لازم در امتحان‌های باقی‌مانده</string>
+    <string name="grade_need_desc">درس و نمره‌ی موردنظر را وارد کنید. وزن امتحان‌های درس باید جمعاً ۱۰۰٪ باشد.</string>
+    <string name="grade_need_target_label">نمره‌ی موردنظر</string>
+    <string name="grade_need_ok">برای رسیدن به %1$s باید در امتحان‌های باقی‌مانده میانگین %2$s از %3$s (معادل %4$s٪) بگیرید.</string>
+    <string name="grade_need_no_weights">برای این درس وزن امتحان‌ها ثبت نشده است.</string>
+    <string name="grade_need_not_hundred">جمع وزن امتحان‌ها %1$s٪ است؛ باید ۱۰۰ باشد.</string>
+    <string name="grade_need_no_remaining">همه‌ی امتحان‌های این درس نمره دارند.</string>
+    <string name="grade_need_unreachable">با نمره‌های ثبت‌شده این هدف ممکن نیست. بیشترین نمره‌ی ممکن: %1$s</string>
+    <string name="grade_need_reached">هدف هم‌اکنون محقق شده است.</string>
+    <string name="grade_need_invalid">مقدار وارد شده معتبر نیست.</string>
+    <string name="grade_need_no_courses">ابتدا یک درس اضافه کنید.</string>
 </resources>
