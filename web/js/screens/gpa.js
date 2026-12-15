@@ -1,9 +1,69 @@
 import { calculateGpaOverview, calculateTargetSemesterGpa } from '../domain.js';
+import { requiredScoreForTarget } from '../planning.js';
 import { normalizeDigits } from '../jalali.js';
 import { buildTrendPoints, renderGpaTrendSvg } from '../core/charts.js';
 import { courseAccent, esc, fmtNum, iconBadge, lang, resolveSelectedSemester, t, tpl } from '../core/format.js';
 import { render } from '../core/shell.js';
 import { store, ui } from '../core/state.js';
+
+function renderGradeNeedCard(s) {
+  const courses = store.getActiveCourses();
+  if (courses.length === 0) return '';
+  return `
+    <section class="card stack-sm" id="grade-need-card">
+      <div class="section-header"><h3>${esc(s.gradeNeedTitle)}</h3></div>
+      <p class="muted small">${esc(s.gradeNeedDesc)}</p>
+      <div class="grid-2">
+        <label class="field">
+          <span>${esc(s.gradeNeedCourse)}</span>
+          <select id="gn-course">${courses.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select>
+        </label>
+        <label class="field">
+          <span>${esc(s.gradeNeedTarget)}</span>
+          <input type="number" id="gn-target" min="0" step="0.25" />
+        </label>
+      </div>
+      <div class="row-wrap"><button class="btn btn-primary" id="gn-calc">${esc(s.gradeNeedCompute)}</button></div>
+      <div id="gn-result"></div>
+    </section>`;
+}
+
+function gradeNeedText(s, courseId, targetGrade, rules) {
+  const assessments = store.getActiveAssessments()
+    .filter((a) => a.courseId === courseId)
+    .map((a) => ({ score: a.score, maxScore: a.maxScore, weight: a.weight }));
+  const res = requiredScoreForTarget({ assessments, targetGrade, maxGrade: rules.maxGrade });
+  switch (res.status) {
+    case 'OK':
+      return tpl(s.gradeNeedOk, {
+        t: fmtNum(targetGrade),
+        r: fmtNum(res.requiredOnMaxGrade.toFixed(2)),
+        m: fmtNum(rules.maxGrade),
+        p: fmtNum(res.requiredPercent.toFixed(0)),
+      });
+    case 'NO_WEIGHTS': return s.gradeNeedNoWeights;
+    case 'WEIGHTS_NOT_100': return tpl(s.gradeNeedNotHundred, { w: fmtNum(res.weightSum) });
+    case 'NO_REMAINING': return s.gradeNeedNoRemaining;
+    case 'UNREACHABLE': return tpl(s.gradeNeedUnreachable, { m: fmtNum(res.maxPossible.toFixed(2)) });
+    case 'ALREADY_REACHED': return s.gradeNeedReached;
+    default: return s.gradeNeedInvalid;
+  }
+}
+
+function bindGradeNeed(root, s) {
+  const btn = root.querySelector('#gn-calc');
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    const courseId = root.querySelector('#gn-course').value;
+    const target = Number.parseFloat(normalizeDigits(root.querySelector('#gn-target').value.trim()));
+    const out = root.querySelector('#gn-result');
+    const rules = store.state.preferences.gradingRules;
+    const text = Number.isFinite(target) && target >= 0
+      ? gradeNeedText(s, courseId, target, rules)
+      : s.gradeNeedInvalid;
+    out.innerHTML = `<div class="alert-info">${esc(text)}</div>`;
+  });
+}
 
 export function renderGpa(root) {
   const s = t();
@@ -147,9 +207,11 @@ export function renderGpa(root) {
           </div>
         </section>
       ` : ''}
+      ${renderGradeNeedCard(s)}
     </div>
   `;
 
+  bindGradeNeed(root, s);
   root.querySelectorAll('[data-gpasem]').forEach((btn) => {
     btn.addEventListener('click', () => {
       ui.selectedViewSemesterId = btn.getAttribute('data-gpasem');

@@ -17,6 +17,7 @@ export const ui = {
   selectedViewSemesterId: null,
   settingsFeedback: null,
   backupFeedback: null,
+  icsFeedback: null,
   deferredInstallPrompt: null,
 };
 

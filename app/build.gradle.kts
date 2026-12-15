@@ -7,6 +7,9 @@ plugins {
   alias(libs.plugins.secrets)
 }
 
+// Baseline switch for measuring R8 savings: ./gradlew assembleRelease -Punimate.disableR8=true
+val disableR8 = (findProperty("unimate.disableR8") as String?) == "true"
+
 android {
   namespace = "com.thepoo7an.unimate"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -42,7 +45,9 @@ android {
   buildTypes {
     release {
       isCrunchPngs = false
-      isMinifyEnabled = false
+      // R8 shrinks and obfuscates code; resource shrinking removes unused resources.
+      isMinifyEnabled = !disableR8
+      isShrinkResources = !disableR8
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.

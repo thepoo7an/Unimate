@@ -28,6 +28,7 @@ function createInitialState() {
     attendanceRecords: [],
     tasks: [],
     studyNotes: [],
+    focusSessions: [],
   };
 }
 
@@ -392,6 +393,20 @@ export class UniMateStore {
       t.id === id ? { ...t, deletedAt: now, updatedAt: now } : t,
     );
     this.save();
+  }
+
+  /** Pomodoro/focus session. Not part of the JSON backup (see docs/RELEASE.md). */
+  addFocusSession({ courseId, minutes }) {
+    if (!Number.isFinite(minutes) || minutes <= 0) return false;
+    if (!Array.isArray(this.state.focusSessions)) this.state.focusSessions = [];
+    this.state.focusSessions.push({
+      id: createId(),
+      courseId: courseId || null,
+      minutes: Math.round(minutes),
+      endedAt: Date.now(),
+    });
+    this.save();
+    return true;
   }
 
   /**

@@ -51,3 +51,10 @@ Do not force-push `main`. Do not rewrite published history.
 ## 5. Android
 
 Android releases are built locally or in Android CI, not published by these workflows. The Android design source of truth is `app/src/main/java/com/thepoo7an/unimate/presentation/theme/Color.kt`. `shared/design/tokens.json` mirrors it, and `web/tests/design-parity.test.mjs` fails on any drift.
+
+## 6. Android R8 and size
+
+- Release builds use R8 (code shrinking, obfuscation) and resource shrinking. Keep rules are in `app/proguard-rules.pro`.
+- Each CI run (`ci.yml`, job `release-size`) builds the release APK with and without R8 and writes the size comparison to the run summary. It also uploads `mapping.txt` as the `unimate-r8-mapping` artifact.
+- To deobfuscate a release crash, use the `mapping.txt` from the same build with `retrace`.
+- To build a non-R8 baseline locally: `./gradlew assembleRelease -Punimate.disableR8=true`.
