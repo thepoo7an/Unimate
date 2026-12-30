@@ -57,6 +57,20 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import android.app.NotificationManager
+import android.content.Context
+import android.provider.Settings
+import androidx.compose.material.icons.outlined.DoNotDisturbOn
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material3.Switch
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.thepoo7an.unimate.presentation.share.ScheduleShareDialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.thepoo7an.unimate.R
@@ -87,7 +101,33 @@ fun SettingsScreen(
     val rulesState by settingsViewModel.rulesState.collectAsStateWithLifecycle()
     val backupState by settingsViewModel.backupState.collectAsStateWithLifecycle()
     val crashReportState by settingsViewModel.crashReportState.collectAsStateWithLifecycle()
+    val automationState by settingsViewModel.automationState.collectAsStateWithLifecycle()
     val backupBringIntoViewRequester = remember { BringIntoViewRequester() }
+    var showQrShareDialog by remember { mutableStateOf(false) }
+
+    val notificationManager = remember(context) {
+        context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+    }
+    var hasDndAccess by remember {
+        mutableStateOf(notificationManager?.isNotificationPolicyAccessGranted == true)
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, notificationManager) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasDndAccess = notificationManager?.isNotificationPolicyAccessGranted == true
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    if (showQrShareDialog) {
+        ScheduleShareDialog(
+            language = shellState.language,
+            onDismiss = { showQrShareDialog = false }
+        )
+    }
 
     LaunchedEffect(scrollToBackup) {
         if (scrollToBackup) {
@@ -248,6 +288,150 @@ fun SettingsScreen(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .testTag("settings_theme_light")
+                    )
+                }
+            }
+        }
+
+        // Smart Class Notifications, Auto-DND & Offline QR Share
+        OutlinedCard(
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.outlinedCardColors(
+                containerColor = MaterialTheme.colorScheme.surface
+            ),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+            modifier = Modifier
+                .widthIn(max = 720.dp)
+                .fillMaxWidth()
+                .testTag("settings_automation_card")
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    TintedIconBadge(
+                        icon = Icons.Outlined.NotificationsActive,
+                        tint = MaterialTheme.colorScheme.tertiary
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_section_automation),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = stringResource(R.string.settings_class_reminders_title),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_class_reminders_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = automationState.classRemindersEnabled,
+                        onCheckedChange = settingsViewModel::setClassRemindersEnabled,
+                        modifier = Modifier.testTag("settings_class_reminders_switch")
+                    )
+                }
+
+                if (automationState.classRemindersEnabled) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(5, 10, 15, 30).forEach { mins ->
+                            FilterChip(
+                                selected = automationState.classReminderMinutesBefore == mins,
+                                onClick = { settingsViewModel.setClassReminderMinutesBefore(mins) },
+                                label = {
+                                    Text(
+                                        stringResource(
+                                            R.string.settings_class_lead_minutes,
+                                            PersianDigits.formatNumber(mins, shellState.language)
+                                        )
+                                    )
+                                },
+                                modifier = Modifier.minimumInteractiveComponentSize()
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = stringResource(R.string.settings_auto_dnd_title),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_auto_dnd_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = automationState.autoDndEnabled,
+                        onCheckedChange = settingsViewModel::setAutoDndEnabled,
+                        modifier = Modifier.testTag("settings_auto_dnd_switch")
+                    )
+                }
+
+                if (automationState.autoDndEnabled && !hasDndAccess) {
+                    OutlinedButton(
+                        onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .testTag("settings_grant_dnd_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.DoNotDisturbOn,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_auto_dnd_grant_access),
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = { showQrShareDialog = true },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .testTag("settings_qr_share_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.QrCode2,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.qr_share_title),
+                        modifier = Modifier.padding(start = 8.dp)
                     )
                 }
             }

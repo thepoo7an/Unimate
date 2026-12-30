@@ -22,24 +22,6 @@
 
 ---
 
-## نسخه وب و PWA (اجرا و نصب روی گوشی از طریق مرورگر)
-
-نسخه وب استاتیک و آفلاین‌محور **UniMate Web PWA** در پوشه [`web/`](web/) قرار دارد و از طریق گردش‌کار [`.github/workflows/pages.yml`](.github/workflows/pages.yml) به‌صورت خودکار روی **GitHub Pages** منتشر می‌شود:
-
-- **آدرس وب اپ**: `https://thepoo7an.github.io/Unimate/`
-- **راه‌اندازی یک‌باره در گیت‌هاب**: در مخزن گیت‌هاب به مسیر **Settings -> Pages -> Build and deployment** بروید و **Source** را روی **GitHub Actions** قرار دهید.
-- **شماره نسخه وب**: در **تنظیمات → نسخه وب‌اپ** نمایش داده می‌شود و از فایل `web/version.js` خوانده می‌شود. هر بار که وب را منتشر می‌کنید، این شماره را افزایش دهید.
-- **بروزرسانی**: وقتی نسخه جدید آماده باشد، نواری پایین صفحه نمایش داده می‌شود و تا وقتی شما دکمه «بارگذاری نسخه جدید» را نزنید، صفحه خودکار رفرش نمی‌شود.
-- **یادآور تکالیف (هم‌تراز با APK)**: برای هر تکلیف ددلاین (تاریخ + ساعت) و یادآور (در زمان ددلاین، ۱۵ دقیقه، ۱ ساعت یا ۱ روز قبل) تنظیم کنید. با فعال‌سازی اعلان در **تنظیمات → یادآور تکالیف**، یادآور به‌صورت اعلان مرورگر/PWA و در غیر این صورت به‌صورت پیام داخل برنامه نمایش داده می‌شود. **محدودیت:** وقتی برنامه کاملاً بسته است یادآوری ارسال نمی‌شود؛ این قابلیت نیازمند سرور Push است (فاز ۳).
-- **پیوست فایل در یادداشت‌ها**: هر یادداشت می‌تواند یک فایل تا ۵۱۲ کیلوبایت داشته باشد (داخل خود داده برنامه ذخیره می‌شود و در پشتیبان JSON هم هست).
-- **فایل‌های پیوست در IndexedDB**: فایل‌های یادداشت‌ها در IndexedDB ذخیره می‌شوند نه در `localStorage`، و در بکاپ JSON به‌صورت کامل داخل فایل قرار می‌گیرند.
-- **گزارش خطای محلی**: آخرین ۵ خطای برنامه فقط روی همین دستگاه ذخیره می‌شود و از **تنظیمات** قابل اشتراک‌گذاری یا پاک‌سازی است. هیچ‌چیز به اینترنت ارسال نمی‌شود.
-- **نکته مهم**: گردش‌کار `pages.yml` فقط از شاخه `main` منتشر می‌کند. تغییرات وب روی شاخه‌های دیگر (مثل `arena/...`) تا merge شدن در `main` روی آدرس GitHub Pages دیده نمی‌شوند.
-- **نصب روی گوشی بدون نیاز به APK / Keystore**: پس از باز کردن آدرس بالا در کروم (اندروید) یا سافاری (آیفون)، گزینه **Add to Home Screen / Install app** را بزنید تا اپ مانند یک برنامه مستقل روی گوشی نصب شود و با Service Worker به‌صورت آفلاین نیز کار کند.
-- **سازگاری کامل با بکاپ اندروید**: فایل‌های پشتیبان JSON (`schemaVersion = 1`) بین نسخه اندروید و نسخه وب کاملاً قابل جابه‌جایی هستند.
-
----
-
 ## Overview (English)
 
 **UniMate** is a 100% offline-first Android application built with Kotlin, Jetpack Compose (Material 3), Hilt, Room, and DataStore.
@@ -99,7 +81,7 @@ base64 -w 0 unimate-release.jks
   - [معماری فنی v1 (architecture.md)](docs/architecture.md) و [مدل داده (data-model.md)](docs/data-model.md)
 - **Phase 0**: تعریف هویت محصول، ممیزی مخزن، پرسونا و مستندسازی پایه (تکمیل‌شده)
 - **Phase 1**: پایدارسازی نسخه آفلاین Android (`v1.0` — کد پایه کامل و در مرحله تست میدانی)
-- **Phase 2**: پلتفرم Web PWA واکنش‌گرا در `web/` و انتشار روی GitHub Pages (پایه مستقر و آماده تکمیل UX)
+- **Phase 2**: تمرکز انحصاری بر توسعه و پولیش نسخه بومی Android APK (نسخه وب PWA حذف شد)
 - **Phase 3**: حساب کاربری و همگام‌سازی Local-First با Supabase
 - **Phase 4**: هوشمندی تحصیلی (Target GPA Solver، تحلیل روند و خط زمانی یکپارچه)
 - **Phase 5**: Community & Campus (شروع از دانشگاه آزاد تهران شرق)
@@ -117,14 +99,6 @@ base64 -w 0 unimate-release.jks
 | محاسبه‌گر معدل (GPA) | تقویم و کارها (Calendar & Tasks) | تنظیمات و پشتیبان‌گیری (Settings) |
 | :---: | :---: | :---: |
 | ![GPA](docs/screenshots/gpa.png) | ![Calendar & Tasks](docs/screenshots/calendar_tasks.png) | ![Settings](docs/screenshots/settings.png) |
-
----
-
-## Testing (Web)
-- واحد: `node --test web/tests/domain.test.mjs web/tests/reminders.test.mjs web/tests/shared-fixtures.test.mjs web/tests/attachments.test.mjs`
-- مرورگر (Playwright): `npm install --prefix web/e2e && npx --prefix web/e2e playwright install chromium && npm test --prefix web/e2e`
-- هر PR که کد وب را تغییر دهد باید `UNIMATE_WEB_VERSION` را در `web/version.js` افزایش دهد؛ CI این را بررسی می‌کند. نسخه پیش‌نمایش هر PR به‌صورت artifact در GitHub Actions ذخیره می‌شود.
-- منطق مشترک با اندروید در `shared/fixtures/academic.json` تعریف شده است (جزئیات در `docs/SHARED_FIXTURES.md`).
 
 ## Privacy & License
 - Read the [Privacy Policy (Persian & English)](docs/PRIVACY.md).

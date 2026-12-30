@@ -11,6 +11,7 @@ import com.thepoo7an.unimate.domain.model.RepeatedCoursePolicy
 import com.thepoo7an.unimate.domain.repository.BackupRepository
 import com.thepoo7an.unimate.domain.repository.CrashReportRepository
 import com.thepoo7an.unimate.domain.repository.SettingsRepository
+import com.thepoo7an.unimate.domain.notification.ClassScheduleSync
 import com.thepoo7an.unimate.domain.usecase.GradingRuleValidationError
 import com.thepoo7an.unimate.domain.usecase.GradingRuleValidationResult
 import com.thepoo7an.unimate.domain.usecase.ValidateGradingRulesUseCase
@@ -61,12 +62,19 @@ data class SettingsCrashReportUiState(
     val hasReports: Boolean = false
 )
 
+data class SettingsAutomationUiState(
+    val classRemindersEnabled: Boolean = false,
+    val classReminderMinutesBefore: Int = 10,
+    val autoDndEnabled: Boolean = false
+)
+
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val validateGradingRules: ValidateGradingRulesUseCase,
     private val backupRepository: BackupRepository,
-    private val crashReportRepository: CrashReportRepository
+    private val crashReportRepository: CrashReportRepository,
+    private val classScheduleSync: ClassScheduleSync
 ) : ViewModel() {
 
     private val _rulesState = MutableStateFlow(SettingsRulesUiState())
@@ -80,14 +88,48 @@ class SettingsViewModel @Inject constructor(
     )
     val crashReportState: StateFlow<SettingsCrashReportUiState> = _crashReportState.asStateFlow()
 
+    private val _automationState = MutableStateFlow(SettingsAutomationUiState())
+    val automationState: StateFlow<SettingsAutomationUiState> = _automationState.asStateFlow()
+
     init {
         viewModelScope.launch {
             val initialPrefs = settingsRepository.preferences.first()
             applyRulesToInputs(initialPrefs.gradingRules)
             _backupState.update { it.copy(lastBackupExportAt = initialPrefs.lastBackupExportAt) }
+            _automationState.value = SettingsAutomationUiState(
+                classRemindersEnabled = initialPrefs.classRemindersEnabled,
+                classReminderMinutesBefore = initialPrefs.classReminderMinutesBefore,
+                autoDndEnabled = initialPrefs.autoDndEnabled
+            )
             settingsRepository.preferences.collect { prefs ->
                 _backupState.update { it.copy(lastBackupExportAt = prefs.lastBackupExportAt) }
+                _automationState.value = SettingsAutomationUiState(
+                    classRemindersEnabled = prefs.classRemindersEnabled,
+                    classReminderMinutesBefore = prefs.classReminderMinutesBefore,
+                    autoDndEnabled = prefs.autoDndEnabled
+                )
             }
+        }
+    }
+
+    fun setClassRemindersEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setClassRemindersEnabled(enabled)
+            classScheduleSync.rescheduleAll()
+        }
+    }
+
+    fun setClassReminderMinutesBefore(minutes: Int) {
+        viewModelScope.launch {
+            settingsRepository.setClassReminderMinutesBefore(minutes)
+            classScheduleSync.rescheduleAll()
+        }
+    }
+
+    fun setAutoDndEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            settingsRepository.setAutoDndEnabled(enabled)
+            classScheduleSync.rescheduleAll()
         }
     }
 

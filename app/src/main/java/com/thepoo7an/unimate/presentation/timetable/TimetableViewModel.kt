@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.thepoo7an.unimate.R
 import com.thepoo7an.unimate.domain.model.ClassSession
+import com.thepoo7an.unimate.domain.notification.ClassScheduleSync
 import com.thepoo7an.unimate.domain.model.Course
 import com.thepoo7an.unimate.domain.model.CourseStatus
 import com.thepoo7an.unimate.domain.model.Semester
@@ -71,7 +72,8 @@ class TimetableViewModel @Inject constructor(
     private val semesterRepository: SemesterRepository,
     private val courseRepository: CourseRepository,
     private val classSessionRepository: ClassSessionRepository,
-    private val detectClassConflict: DetectClassConflictUseCase
+    private val detectClassConflict: DetectClassConflictUseCase,
+    private val classScheduleSync: ClassScheduleSync
 ) : ViewModel() {
 
     private val selectedDay = MutableStateFlow(AcademicDay.SATURDAY)
@@ -182,12 +184,17 @@ class TimetableViewModel @Inject constructor(
                 weekType = weekType
             )
             selectedDay.value = AcademicDay.fromIndex(dayOfWeek)
+            classScheduleSync.rescheduleAll()
+            classScheduleSync.refreshWidget()
         }
     }
 
     fun softDeleteSession(sessionId: String) {
         viewModelScope.launch {
             classSessionRepository.softDeleteSession(sessionId)
+            classScheduleSync.cancelSession(sessionId)
+            classScheduleSync.rescheduleAll()
+            classScheduleSync.refreshWidget()
         }
     }
 }

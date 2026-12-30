@@ -438,4 +438,119 @@
     <string name="global_search_group_tasks">Tasks</string>
     <string name="global_search_group_exams">Exams</string>
     <string name="global_search_group_notes">Notes</string>
+
+    <!-- Common extra labels -->
+    <string name="action_close">Close</string>
+    <string name="session_location_label">Room / Location (optional)</string>
+    <string name="courses_units_label">%1$s units</string>
+
+    <!-- Home Screen Widget -->
+    <string name="widget_name">UniMate — Schedule &amp; Focus</string>
+    <string name="widget_description">Shows next class, exam countdown, today\'s focus minutes, and quick Pomodoro control</string>
+    <string name="widget_start_focus">Start Focus</string>
+    <string name="widget_no_class">No upcoming class</string>
+    <string name="widget_open_to_manage">Tap to manage schedule</string>
+    <string name="widget_exam_today">%1$s exam: Today!</string>
+    <string name="widget_exam_in_days">%1$s exam: %2$s days left</string>
+    <string name="widget_no_exam">No upcoming exams</string>
+    <string name="widget_focus_today">Focus today: %1$s min</string>
+
+    <!-- Focus Timer Notifications -->
+    <string name="notification_channel_focus_name">Focus Timer (Ongoing)</string>
+    <string name="notification_channel_focus_desc">Silent live countdown notification with pause, finish, and reset controls</string>
+    <string name="notification_channel_focus_alert_name">Focus Session Complete</string>
+    <string name="notification_channel_focus_alert_desc">Alerts when a Pomodoro focus or break phase finishes</string>
+    <string name="focus_notif_work_title">Focusing (Pomodoro)</string>
+    <string name="focus_notif_break_title">Break Time</string>
+    <string name="focus_notif_running">Timer is running</string>
+    <string name="focus_notif_paused">Paused</string>
+    <string name="focus_notif_work_done_title">Focus session complete!</string>
+    <string name="focus_notif_work_done_body">Great work! Take a short break before your next session.</string>
+    <string name="focus_notif_break_done_title">Break finished</string>
+    <string name="focus_notif_break_done_body">Ready to start your next focus block?</string>
+
+    <!-- Class Reminders & Auto-DND -->
+    <string name="notification_channel_classes_name">Class Reminders &amp; Attendance</string>
+    <string name="notification_channel_classes_desc">Pre-class alerts and quick Present/Absent actions after class ends</string>
+    <string name="notification_class_fallback_title">UniMate Class</string>
+    <string name="notification_class_upcoming_body">Starts at %1$s</string>
+    <string name="notification_class_upcoming_body_room">Starts at %1$s • Room: %2$s</string>
+    <string name="notification_attendance_title">Attendance for \"%1$s\"</string>
+    <string name="notification_attendance_body">Log your attendance for this session.</string>
+    <string name="settings_section_automation">Class Reminders &amp; Auto-DND</string>
+    <string name="settings_class_reminders_title">Smart class alerts &amp; attendance</string>
+    <string name="settings_class_reminders_desc">Notify before class starts and prompt Present/Absent actions when class ends</string>
+    <string name="settings_class_lead_minutes">%1$s min before</string>
+    <string name="settings_auto_dnd_title">Auto Do Not Disturb during class</string>
+    <string name="settings_auto_dnd_desc">Switch to Alarms-only during classes and restore your previous sound mode afterward</string>
+    <string name="settings_auto_dnd_grant_access">Grant Do Not Disturb access</string>
+
+    <!-- Smart Course Registration Schedule Builder -->
+    <string name="builder_title">Smart Schedule Builder</string>
+    <string name="builder_short_label">Builder</string>
+    <string name="builder_subtitle">Add draft courses and section options to rank the best conflict-free schedules.</string>
+    <string name="builder_pref_balanced">Balanced</string>
+    <string name="builder_pref_fewest_days">Fewest days</string>
+    <string name="builder_pref_no_morning">No early morning</string>
+    <string name="builder_pref_compact">Compact gaps</string>
+    <string name="builder_add_course">Add draft course</string>
+    <string name="builder_applied_success">Selected schedule applied to your active semester.</string>
+    <string name="builder_empty_title">No draft courses yet</string>
+    <string name="builder_empty_desc">Add candidate courses and their section times to generate conflict-free timetable options.</string>
+    <string name="builder_drafts_header">Draft courses</string>
+    <string name="builder_course_meta">%1$s units • %2$s sections</string>
+    <string name="builder_add_section">Add section</string>
+    <string name="builder_suggestions_header">Conflict-free options (%1$s)</string>
+    <string name="builder_no_combinations">No conflict-free combination found. Adjust section times or add alternatives.</string>
+    <string name="builder_option_label">Option %1$s</string>
+    <string name="builder_days_pill">%1$s days</string>
+    <string name="builder_gap_pill">%1$s min gap</string>
+    <string name="builder_apply_to_semester">Apply to active semester</string>
+    <string name="builder_need_active_semester">Create an active semester in Courses before applying a schedule.</string>
+    <string name="builder_section_label">Section label (e.g. Section 1)</string>
+    <string name="builder_start_hour">Start hour</string>
+    <string name="builder_end_hour">End hour</string>
+
+    <!-- Degree Roadmap & Graduation Progress -->
+    <string name="roadmap_title">Degree Roadmap</string>
+    <string name="roadmap_short_label">Roadmap</string>
+    <string name="roadmap_units_progress">%1$s of %2$s units passed</string>
+    <string name="roadmap_eta_semesters">%1$s units left • ~%2$s semesters</string>
+    <string name="roadmap_edit_targets">Edit unit targets</string>
+    <string name="roadmap_complete_label">Done</string>
+    <string name="roadmap_category_ratio">%1$s / %2$s</string>
+    <string name="roadmap_category_meta">In progress: %1$s • Remaining: %2$s units</string>
+    <string name="roadmap_cat_general">General</string>
+    <string name="roadmap_cat_basic">Basic</string>
+    <string name="roadmap_cat_core">Core</string>
+    <string name="roadmap_cat_specialized">Specialized</string>
+    <string name="roadmap_prereq_title">Prerequisite checklist</string>
+    <string name="roadmap_add_prereq">Add prerequisite</string>
+    <string name="roadmap_prereq_empty">No prerequisites added yet.</string>
+    <string name="roadmap_prereq_met">Ready</string>
+    <string name="roadmap_prereq_missing">Prerequisite needed</string>
+    <string name="roadmap_prereq_target_label">Target course name *</string>
+    <string name="roadmap_prereq_required_label">Required prerequisite *</string>
+    <string name="roadmap_assign_courses">Categorize your courses</string>
+    <string name="roadmap_preset_engineering">Engineering (IAU)</string>
+    <string name="roadmap_preset_humanities">Humanities</string>
+    <string name="roadmap_preset_sciences">Basic Sciences</string>
+
+    <!-- Offline QR Schedule Sharing -->
+    <string name="qr_share_title">Offline Schedule Share (QR)</string>
+    <string name="qr_short_label">QR Share</string>
+    <string name="qr_tab_export">Export QR</string>
+    <string name="qr_tab_import">Import</string>
+    <string name="qr_empty_schedule">No active semester schedule to share yet.</string>
+    <string name="qr_summary_line">%1$s courses • %2$s sessions • %3$s exams</string>
+    <string name="qr_code_desc">Schedule and exams QR code</string>
+    <string name="qr_too_large">Schedule is too large for a QR code; copy the compact text code instead.</string>
+    <string name="qr_copy_code">Copy code</string>
+    <string name="qr_share_action">Share</string>
+    <string name="qr_pick_image">Pick QR image from gallery</string>
+    <string name="qr_paste_label">Or paste a UM1 schedule code here</string>
+    <string name="qr_preview_button">Validate &amp; preview</string>
+    <string name="qr_invalid_code">Invalid QR image or schedule code.</string>
+    <string name="qr_import_success">Schedule imported successfully.</string>
+    <string name="qr_confirm_import">Import into active semester</string>
 </resources>

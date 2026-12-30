@@ -438,4 +438,119 @@
     <string name="global_search_group_tasks">تکلیف‌ها</string>
     <string name="global_search_group_exams">امتحان‌ها</string>
     <string name="global_search_group_notes">یادداشت‌ها</string>
+
+    <!-- Common extra labels -->
+    <string name="action_close">بستن</string>
+    <string name="session_location_label">مکان / شماره کلاس (اختیاری)</string>
+    <string name="courses_units_label">%1$s واحد</string>
+
+    <!-- Home Screen Widget -->
+    <string name="widget_name">یونی‌میت — برنامه و تمرکز</string>
+    <string name="widget_description">نمایش کلاس بعدی، شمارش معکوس امتحان، دقایق تمرکز امروز و شروع سریع پومودورو</string>
+    <string name="widget_start_focus">شروع تمرکز</string>
+    <string name="widget_no_class">کلاس نزدیکی ثبت نشده</string>
+    <string name="widget_open_to_manage">برای مدیریت برنامه بزنید</string>
+    <string name="widget_exam_today">امتحان %1$s: امروز!</string>
+    <string name="widget_exam_in_days">امتحان %1$s: %2$s روز مانده</string>
+    <string name="widget_no_exam">امتحان پیش‌رویی نیست</string>
+    <string name="widget_focus_today">تمرکز امروز: %1$s دقیقه</string>
+
+    <!-- Focus Timer Notifications -->
+    <string name="notification_channel_focus_name">تایمر تمرکز (در حال اجرا)</string>
+    <string name="notification_channel_focus_desc">نمایش بی‌صدای شمارنده معکوس پومودورو و دکمه‌های کنترل</string>
+    <string name="notification_channel_focus_alert_name">اتمام جلسه تمرکز</string>
+    <string name="notification_channel_focus_alert_desc">اعلان پایان زمان تمرکز یا استراحت</string>
+    <string name="focus_notif_work_title">در حال تمرکز (پومودورو)</string>
+    <string name="focus_notif_break_title">زمان استراحت</string>
+    <string name="focus_notif_running">تایمر فعال است</string>
+    <string name="focus_notif_paused">متوقف شده</string>
+    <string name="focus_notif_work_done_title">جلسه تمرکز تمام شد!</string>
+    <string name="focus_notif_work_done_body">عالی بود! کمی استراحت کنید و دوباره ادامه دهید.</string>
+    <string name="focus_notif_break_done_title">استراحت تمام شد</string>
+    <string name="focus_notif_break_done_body">آماده‌ی شروع جلسه تمرکز بعدی هستید؟</string>
+
+    <!-- Class Reminders & Auto-DND -->
+    <string name="notification_channel_classes_name">یادآور کلاس‌ها و حضور و غیاب</string>
+    <string name="notification_channel_classes_desc">اعلان پیش از شروع کلاس و ثبت سریع حاضر/غایب پس از پایان کلاس</string>
+    <string name="notification_class_fallback_title">کلاس یونی‌میت</string>
+    <string name="notification_class_upcoming_body">شروع کلاس در ساعت %1$s</string>
+    <string name="notification_class_upcoming_body_room">ساعت %1$s • مکان: %2$s</string>
+    <string name="notification_attendance_title">حضور در کلاس «%1$s»</string>
+    <string name="notification_attendance_body">وضعیت حضور خود را در این جلسه ثبت کنید.</string>
+    <string name="settings_section_automation">یادآور کلاس‌ها و سکوت خودکار</string>
+    <string name="settings_class_reminders_title">یادآور هوشمند کلاس و ثبت حضور</string>
+    <string name="settings_class_reminders_desc">ارسال اعلان پیش از شروع کلاس و دکمه‌های سریع حاضر/غایب پس از پایان کلاس</string>
+    <string name="settings_class_lead_minutes">%1$s دقیقه قبل</string>
+    <string name="settings_auto_dnd_title">حالت سکوت خودکار حین کلاس (DND)</string>
+    <string name="settings_auto_dnd_desc">فعال‌سازی خودکار مزاحم نشوید (فقط آلارم) در زمان کلاس و بازگشت به حالت قبل پس از پایان</string>
+    <string name="settings_auto_dnd_grant_access">اعطای مجوز دسترسی به مزاحم نشوید</string>
+
+    <!-- Smart Course Registration Schedule Builder -->
+    <string name="builder_title">برنامه‌ساز هوشمند انتخاب واحد</string>
+    <string name="builder_short_label">برنامه‌ساز</string>
+    <string name="builder_subtitle">دروس و گروه‌های پیشنهادی را اضافه کنید تا بهترین ترکیب‌های بدون تداخل مرتب شوند.</string>
+    <string name="builder_pref_balanced">متعادل</string>
+    <string name="builder_pref_fewest_days">کمترین روز حضور</string>
+    <string name="builder_pref_no_morning">بدون صبح زود</string>
+    <string name="builder_pref_compact">کمترین فاصله خالی</string>
+    <string name="builder_add_course">افزودن درس پیش‌نویس</string>
+    <string name="builder_applied_success">برنامه منتخب با موفقیت به ترم فعال اعمال شد.</string>
+    <string name="builder_empty_title">هنوز درس پیش‌نویسی اضافه نشده</string>
+    <string name="builder_empty_desc">دروس ترم آینده و گروه‌های مختلف هر درس را ثبت کنید تا سیستم بهترین برنامه‌های بدون تداخل را پیشنهاد دهد.</string>
+    <string name="builder_drafts_header">دروس پیش‌نویس</string>
+    <string name="builder_course_meta">%1$s واحد • %2$s گروه</string>
+    <string name="builder_add_section">افزودن گروه</string>
+    <string name="builder_suggestions_header">پیشنهادهای بدون تداخل (%1$s)</string>
+    <string name="builder_no_combinations">ترکیب بدون تداخلی یافت نشد. زمان گروه‌ها را بررسی کنید یا گروه جدیدی اضافه کنید.</string>
+    <string name="builder_option_label">پیشنهاد %1$s</string>
+    <string name="builder_days_pill">%1$s روز</string>
+    <string name="builder_gap_pill">%1$s دقیقه خالی</string>
+    <string name="builder_apply_to_semester">اعمال به ترم فعال</string>
+    <string name="builder_need_active_semester">برای اعمال برنامه، ابتدا یک ترم فعال در بخش دروس بسازید.</string>
+    <string name="builder_section_label">نام گروه (مثلاً گروه ۱)</string>
+    <string name="builder_start_hour">ساعت شروع</string>
+    <string name="builder_end_hour">ساعت پایان</string>
+
+    <!-- Degree Roadmap & Graduation Progress -->
+    <string name="roadmap_title">چارت درسی و پیشرفت فارغ‌التحصیلی</string>
+    <string name="roadmap_short_label">چارت درسی</string>
+    <string name="roadmap_units_progress">%1$s از %2$s واحد گذرانده</string>
+    <string name="roadmap_eta_semesters">%1$s واحد مانده • حدود %2$s ترم</string>
+    <string name="roadmap_edit_targets">تنظیم سقف واحدها</string>
+    <string name="roadmap_complete_label">تکمیل</string>
+    <string name="roadmap_category_ratio">%1$s / %2$s</string>
+    <string name="roadmap_category_meta">در حال گذراندن: %1$s • باقی‌مانده: %2$s واحد</string>
+    <string name="roadmap_cat_general">عمومی</string>
+    <string name="roadmap_cat_basic">پایه</string>
+    <string name="roadmap_cat_core">اصلی</string>
+    <string name="roadmap_cat_specialized">تخصصی</string>
+    <string name="roadmap_prereq_title">چک‌لیست پیشنیازها</string>
+    <string name="roadmap_add_prereq">افزودن پیشنیاز</string>
+    <string name="roadmap_prereq_empty">هنوز پیشنیازی ثبت نشده است.</string>
+    <string name="roadmap_prereq_met">آماده اخذ</string>
+    <string name="roadmap_prereq_missing">نیاز به گذراندن پیشنیاز</string>
+    <string name="roadmap_prereq_target_label">نام درس مقصد *</string>
+    <string name="roadmap_prereq_required_label">نام درس پیشنیاز *</string>
+    <string name="roadmap_assign_courses">دسته‌بندی دروس ترم‌ها</string>
+    <string name="roadmap_preset_engineering">مهندسی (آزاد)</string>
+    <string name="roadmap_preset_humanities">علوم انسانی</string>
+    <string name="roadmap_preset_sciences">علوم پایه</string>
+
+    <!-- Offline QR Schedule Sharing -->
+    <string name="qr_share_title">اشتراک‌گذاری آفلاین برنامه (QR)</string>
+    <string name="qr_short_label">اشتراک QR</string>
+    <string name="qr_tab_export">خروجی QR</string>
+    <string name="qr_tab_import">دریافت برنامه</string>
+    <string name="qr_empty_schedule">برنامه‌ای در ترم فعال برای اشتراک‌گذاری وجود ندارد.</string>
+    <string name="qr_summary_line">%1$s درس • %2$s جلسه کلاس • %3$s امتحان</string>
+    <string name="qr_code_desc">کد QR برنامه هفتگی و امتحانات</string>
+    <string name="qr_too_large">حجم برنامه برای کد QR زیاد است؛ از کپی کد متنی استفاده کنید.</string>
+    <string name="qr_copy_code">کپی کد</string>
+    <string name="qr_share_action">اشتراک‌گذاری</string>
+    <string name="qr_pick_image">انتخاب تصویر QR از گالری</string>
+    <string name="qr_paste_label">یا کد متنی UM1 را اینجا بچسبانید</string>
+    <string name="qr_preview_button">بررسی و پیش‌نمایش</string>
+    <string name="qr_invalid_code">کد یا تصویر QR معتبر نیست.</string>
+    <string name="qr_import_success">برنامه با موفقیت وارد شد.</string>
+    <string name="qr_confirm_import">ورود به ترم فعال</string>
 </resources>

@@ -28,7 +28,6 @@ import java.time.ZoneId
 
 /**
  * Exam countdown and a 7-day study plan. Shown only when there are upcoming ungraded exams.
- * Mirrors the countdown card in web/js/screens/calendar.js.
  */
 @Composable
 fun ExamCountdownCard(

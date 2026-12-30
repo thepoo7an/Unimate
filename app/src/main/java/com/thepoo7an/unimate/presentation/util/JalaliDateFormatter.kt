@@ -206,4 +206,16 @@ object JalaliDateFormatter : DateFormatter {
             .toInstant()
             .toEpochMilli()
     }
+
+    fun dayOfWeekName(index: Int, language: AppLanguage): String {
+        val fa = listOf("شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه")
+        val en = listOf("Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday")
+        return (if (language == AppLanguage.PERSIAN) fa else en).getOrElse(index) { "" }
+    }
+
+    fun dayOfWeekShort(index: Int, language: AppLanguage): String {
+        val fa = listOf("ش", "ی", "د", "س", "چ", "پ", "ج")
+        val en = listOf("Sat", "Sun", "Mon", "Tue", "Wed", "Thu", "Fri")
+        return (if (language == AppLanguage.PERSIAN) fa else en).getOrElse(index) { "" }
+    }
 }

@@ -45,4 +45,16 @@ class SettingsRepositoryImpl @Inject constructor(
     override suspend fun setBackupReminderSnoozedUntil(epochMillis: Long) {
         settingsDataStore.setBackupReminderSnoozedUntil(epochMillis)
     }
+
+    override suspend fun setClassRemindersEnabled(enabled: Boolean) {
+        settingsDataStore.setClassRemindersEnabled(enabled)
+    }
+
+    override suspend fun setClassReminderMinutesBefore(minutes: Int) {
+        settingsDataStore.setClassReminderMinutesBefore(minutes)
+    }
+
+    override suspend fun setAutoDndEnabled(enabled: Boolean) {
+        settingsDataStore.setAutoDndEnabled(enabled)
+    }
 }

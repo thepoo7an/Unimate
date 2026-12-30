@@ -114,11 +114,13 @@ class AppShellViewModelTest {
             countInGpa = true
         )
 
+        val scheduleSync = FakeClassScheduleSync()
         val vm = TimetableViewModel(
             semesterRepository = semesterRepo,
             courseRepository = courseRepo,
             classSessionRepository = sessionRepo,
-            detectClassConflict = DetectClassConflictUseCase()
+            detectClassConflict = DetectClassConflictUseCase(),
+            classScheduleSync = scheduleSync
         )
         val job = backgroundScope.launch(testDispatcher) { vm.uiState.collect() }
 
@@ -141,6 +143,8 @@ class AppShellViewModelTest {
 
         vm.selectWeekParity(WeekType.EVEN)
         assertEquals(0, vm.uiState.value.visibleDaySessions.size)
+        assertTrue(scheduleSync.rescheduleCount >= 1)
+        assertTrue(scheduleSync.widgetRefreshCount >= 1)
         job.cancel()
     }
 
@@ -275,11 +279,13 @@ class AppShellViewModelTest {
             restoredGradingRulesOnImport = GradingRules(passingGrade = 12.0, maxGrade = 20.0, probationThreshold = 13.0)
         }
         val crashRepo = FakeCrashReportRepository(initialReport = "Stacktrace line 1")
+        val scheduleSync = FakeClassScheduleSync()
         val vm = SettingsViewModel(
             settingsRepository = settingsRepo,
             validateGradingRules = ValidateGradingRulesUseCase(),
             backupRepository = backupRepo,
-            crashReportRepository = crashRepo
+            crashReportRepository = crashRepo,
+            classScheduleSync = scheduleSync
         )
 
         assertTrue(vm.crashReportState.value.hasReports)
@@ -303,6 +309,10 @@ class AppShellViewModelTest {
         vm.inspectBackupFromUri("content://backup/bad.json")
         val errorFeedback = vm.backupState.value.feedback as BackupFeedback.Error
         assertEquals(BackupError.UnsupportedSchemaVersion(99), errorFeedback.error)
+
+        vm.setClassRemindersEnabled(false)
+        assertEquals(false, settingsRepo.preferences.first().classRemindersEnabled)
+        assertTrue(scheduleSync.rescheduleCount >= 1)
     }
 
     @Test

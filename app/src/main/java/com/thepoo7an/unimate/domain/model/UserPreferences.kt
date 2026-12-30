@@ -9,5 +9,8 @@ data class UserPreferences(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val gradingRules: GradingRules = GradingRules(),
     val lastBackupExportAt: Long? = null,
-    val backupReminderSnoozedUntil: Long = 0L
+    val backupReminderSnoozedUntil: Long = 0L,
+    val classRemindersEnabled: Boolean = false,
+    val classReminderMinutesBefore: Int = 10,
+    val autoDndEnabled: Boolean = false
 )

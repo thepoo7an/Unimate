@@ -2,6 +2,7 @@ package com.thepoo7an.unimate.data.preferences
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
@@ -11,11 +12,11 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.thepoo7an.unimate.domain.model.AppLanguage
 import com.thepoo7an.unimate.domain.model.CalendarType
 import com.thepoo7an.unimate.domain.model.GradingRules
-import com.thepoo7an.unimate.domain.model.RepeatedCoursePolicy
 import com.thepoo7an.unimate.domain.model.ThemeMode
 import com.thepoo7an.unimate.domain.model.UserPreferences
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 import javax.inject.Inject
@@ -37,6 +38,11 @@ class SettingsDataStore @Inject constructor(
         val REPEATED_COURSE_POLICY = stringPreferencesKey("repeated_course_policy")
         val LAST_BACKUP_EXPORT_AT = longPreferencesKey("last_backup_export_at")
         val BACKUP_REMINDER_SNOOZED_UNTIL = longPreferencesKey("backup_reminder_snoozed_until")
+        val CLASS_REMINDERS_ENABLED = booleanPreferencesKey("class_reminders_enabled")
+        val CLASS_REMINDER_MINUTES = intPreferencesKey("class_reminder_minutes_before")
+        val AUTO_DND_ENABLED = booleanPreferencesKey("auto_dnd_enabled")
+        val DND_PREVIOUS_FILTER = intPreferencesKey("dnd_previous_filter")
+        val DND_ACTIVE_COUNT = intPreferencesKey("dnd_active_count")
     }
 
     val preferencesFlow: Flow<UserPreferences> = dataStore.data
@@ -63,7 +69,10 @@ class SettingsDataStore @Inject constructor(
                         .toEnumOrDefault(defaults.repeatedCoursePolicy)
                 ),
                 lastBackupExportAt = prefs[Keys.LAST_BACKUP_EXPORT_AT],
-                backupReminderSnoozedUntil = prefs[Keys.BACKUP_REMINDER_SNOOZED_UNTIL] ?: 0L
+                backupReminderSnoozedUntil = prefs[Keys.BACKUP_REMINDER_SNOOZED_UNTIL] ?: 0L,
+                classRemindersEnabled = prefs[Keys.CLASS_REMINDERS_ENABLED] ?: false,
+                classReminderMinutesBefore = prefs[Keys.CLASS_REMINDER_MINUTES] ?: 10,
+                autoDndEnabled = prefs[Keys.AUTO_DND_ENABLED] ?: false
             )
         }
 
@@ -96,6 +105,53 @@ class SettingsDataStore @Inject constructor(
 
     suspend fun setBackupReminderSnoozedUntil(epochMillis: Long) {
         dataStore.edit { it[Keys.BACKUP_REMINDER_SNOOZED_UNTIL] = epochMillis }
+    }
+
+    suspend fun setClassRemindersEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.CLASS_REMINDERS_ENABLED] = enabled }
+    }
+
+    suspend fun setClassReminderMinutesBefore(minutes: Int) {
+        dataStore.edit { it[Keys.CLASS_REMINDER_MINUTES] = minutes.coerceIn(5, 60) }
+    }
+
+    suspend fun setAutoDndEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.AUTO_DND_ENABLED] = enabled }
+    }
+
+    /** Records DND activation and returns true if this call was the first active class session. */
+    suspend fun acquireAutoDnd(currentFilter: Int): Boolean {
+        var shouldChange = false
+        dataStore.edit { prefs ->
+            val count = prefs[Keys.DND_ACTIVE_COUNT] ?: 0
+            if (count == 0) {
+                prefs[Keys.DND_PREVIOUS_FILTER] = currentFilter
+                shouldChange = true
+            }
+            prefs[Keys.DND_ACTIVE_COUNT] = count + 1
+        }
+        return shouldChange
+    }
+
+    /** Releases DND activation and returns the saved interruption filter if all classes ended. */
+    suspend fun releaseAutoDnd(): Int? {
+        var restoreFilter: Int? = null
+        dataStore.edit { prefs ->
+            val count = prefs[Keys.DND_ACTIVE_COUNT] ?: 0
+            if (count <= 1) {
+                restoreFilter = prefs[Keys.DND_PREVIOUS_FILTER]
+                prefs[Keys.DND_ACTIVE_COUNT] = 0
+                prefs.remove(Keys.DND_PREVIOUS_FILTER)
+            } else {
+                prefs[Keys.DND_ACTIVE_COUNT] = count - 1
+            }
+        }
+        return restoreFilter
+    }
+
+    suspend fun readAutoDndState(): Pair<Int, Int?> {
+        val prefs = dataStore.data.first()
+        return (prefs[Keys.DND_ACTIVE_COUNT] ?: 0) to prefs[Keys.DND_PREVIOUS_FILTER]
     }
 
     private inline fun <reified T : Enum<T>> String?.toEnumOrDefault(defaultValue: T): T {

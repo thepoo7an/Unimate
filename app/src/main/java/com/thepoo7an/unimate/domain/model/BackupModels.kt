@@ -16,11 +16,12 @@ data class BackupSummary(
     val assessmentCount: Int,
     val attendanceCount: Int,
     val taskCount: Int,
-    val noteCount: Int
+    val noteCount: Int,
+    val focusSessionCount: Int = 0
 ) {
     val totalActiveItems: Int
         get() = semesterCount + courseCount + sessionCount + assessmentCount +
-            attendanceCount + taskCount + noteCount
+            attendanceCount + taskCount + noteCount + focusSessionCount
 }
 
 sealed interface BackupError {

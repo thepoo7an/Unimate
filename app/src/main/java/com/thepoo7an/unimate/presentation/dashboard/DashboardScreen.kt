@@ -44,7 +44,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,6 +69,10 @@ import com.thepoo7an.unimate.presentation.navigation.AppShellUiState
 import com.thepoo7an.unimate.presentation.theme.CourseAccentColors
 import com.thepoo7an.unimate.presentation.util.JalaliDateFormatter
 import com.thepoo7an.unimate.presentation.util.PersianDigits
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.material.icons.outlined.School
+import com.thepoo7an.unimate.presentation.share.ScheduleShareDialog
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -80,6 +86,7 @@ fun DashboardScreen(
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val dashboardState by viewModel.uiState.collectAsStateWithLifecycle()
+    var showShareDialog by remember { mutableStateOf(false) }
     val greetingRes = remember {
         when (LocalTime.now().hour) {
             in 5..11 -> R.string.dashboard_greeting_morning
@@ -87,6 +94,13 @@ fun DashboardScreen(
             in 17..20 -> R.string.dashboard_greeting_evening
             else -> R.string.dashboard_greeting_night
         }
+    }
+
+    if (showShareDialog) {
+        ScheduleShareDialog(
+            language = shellState.language,
+            onDismiss = { showShareDialog = false }
+        )
     }
 
     LazyColumn(
@@ -320,6 +334,44 @@ fun DashboardScreen(
                         strokeWidth = 8.dp
                     )
                 }
+            }
+        }
+
+        // Quick Smart Tools: Schedule Builder, Degree Roadmap, Offline QR Share
+        item(key = "smart_tools_row") {
+            Row(
+                modifier = Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SmartToolChipCard(
+                    icon = Icons.Outlined.AutoAwesome,
+                    label = stringResource(R.string.builder_short_label),
+                    tint = MaterialTheme.colorScheme.primary,
+                    onClick = { onNavigate(AppRoute.ScheduleBuilder) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("dashboard_tool_builder")
+                )
+                SmartToolChipCard(
+                    icon = Icons.Outlined.School,
+                    label = stringResource(R.string.roadmap_short_label),
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    onClick = { onNavigate(AppRoute.DegreeRoadmap) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("dashboard_tool_roadmap")
+                )
+                SmartToolChipCard(
+                    icon = Icons.Outlined.QrCode2,
+                    label = stringResource(R.string.qr_short_label),
+                    tint = MaterialTheme.colorScheme.secondary,
+                    onClick = { showShareDialog = true },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("dashboard_tool_qr")
+                )
             }
         }
 
@@ -860,6 +912,48 @@ private fun QuickActionTile(
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+@Composable
+private fun SmartToolChipCard(
+    icon: ImageVector,
+    label: String,
+    tint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    OutlinedCard(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ),
+        border = BorderStroke(1.dp, tint.copy(alpha = 0.35f)),
+        modifier = modifier.minimumInteractiveComponentSize()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            TintedIconBadge(
+                icon = icon,
+                tint = tint,
+                badgeSize = 32,
+                iconSize = 17
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,

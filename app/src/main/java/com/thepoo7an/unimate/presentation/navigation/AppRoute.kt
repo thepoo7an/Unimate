@@ -36,6 +36,12 @@ sealed interface AppRoute {
 
     @Serializable
     data class Settings(val scrollToBackup: Boolean = false) : AppRoute
+
+    @Serializable
+    data object ScheduleBuilder : AppRoute
+
+    @Serializable
+    data object DegreeRoadmap : AppRoute
 }
 
 enum class TopLevelDestination(

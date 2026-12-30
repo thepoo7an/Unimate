@@ -50,6 +50,8 @@ import com.thepoo7an.unimate.presentation.dashboard.DashboardScreen
 import com.thepoo7an.unimate.presentation.gpa.GpaScreen
 import com.thepoo7an.unimate.presentation.settings.SettingsScreen
 import com.thepoo7an.unimate.presentation.timetable.TimetableScreen
+import com.thepoo7an.unimate.presentation.builder.ScheduleBuilderScreen
+import com.thepoo7an.unimate.presentation.roadmap.DegreeRoadmapScreen
 import com.thepoo7an.unimate.presentation.search.GlobalSearchDialog
 import com.thepoo7an.unimate.presentation.search.destinationRoute
 
@@ -65,6 +67,9 @@ fun UniMateNavHost(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val isSettingsRoute = currentDestination.isRoute(AppRoute.Settings())
+    val isSecondaryRoute = isSettingsRoute ||
+        currentDestination.isRoute(AppRoute.ScheduleBuilder) ||
+        currentDestination.isRoute(AppRoute.DegreeRoadmap)
     var showSearch by rememberSaveable { mutableStateOf(false) }
 
     val navigateTopLevel: (AppRoute) -> Unit = { target ->
@@ -85,6 +90,8 @@ fun UniMateNavHost(
             currentDestination.isRoute(AppRoute.Courses) -> stringResource(R.string.courses_title)
             currentDestination.isRoute(AppRoute.Gpa) -> stringResource(R.string.gpa_title)
             currentDestination.isRoute(AppRoute.CalendarTasks) -> stringResource(R.string.calendar_title)
+            currentDestination.isRoute(AppRoute.ScheduleBuilder) -> stringResource(R.string.builder_title)
+            currentDestination.isRoute(AppRoute.DegreeRoadmap) -> stringResource(R.string.roadmap_title)
             currentDestination.isRoute(AppRoute.Settings()) -> stringResource(R.string.settings_title)
             else -> stringResource(R.string.dashboard_title)
         }
@@ -148,9 +155,9 @@ fun UniMateNavHost(
                     UniMateTopAppBar(
                         title = topBarTitle,
                         subtitle = topBarSubtitle,
-                        showBackButton = !useNavigationRail && isSettingsRoute,
-                        showSettingsAction = !useNavigationRail && !isSettingsRoute,
-                        showSearchAction = !isSettingsRoute,
+                        showBackButton = isSecondaryRoute,
+                        showSettingsAction = !useNavigationRail && !isSecondaryRoute,
+                        showSearchAction = !isSecondaryRoute,
                         onBackClick = { navController.popBackStack() },
                         onSearchClick = { showSearch = true },
                         onSettingsClick = {
@@ -161,7 +168,7 @@ fun UniMateNavHost(
                     )
                 },
                 bottomBar = {
-                    if (!useNavigationRail && !isSettingsRoute) {
+                    if (!useNavigationRail && !isSecondaryRoute) {
                         NavigationBar(
                             containerColor = MaterialTheme.colorScheme.surface,
                             modifier = Modifier.testTag("bottom_navigation_bar")
@@ -208,7 +215,10 @@ fun UniMateNavHost(
                         DashboardScreen(
                             shellState = shellState,
                             onNavigate = { route ->
-                                if (route is AppRoute.Settings) {
+                                if (route is AppRoute.Settings ||
+                                    route == AppRoute.ScheduleBuilder ||
+                                    route == AppRoute.DegreeRoadmap
+                                ) {
                                     navController.navigate(route) {
                                         launchSingleTop = true
                                     }
@@ -221,7 +231,12 @@ fun UniMateNavHost(
                     composable<AppRoute.Timetable> {
                         TimetableScreen(
                             shellState = shellState,
-                            onNavigateToCourses = { navigateTopLevel(AppRoute.Courses) }
+                            onNavigateToCourses = { navigateTopLevel(AppRoute.Courses) },
+                            onOpenScheduleBuilder = {
+                                navController.navigate(AppRoute.ScheduleBuilder) {
+                                    launchSingleTop = true
+                                }
+                            }
                         )
                     }
                     composable<AppRoute.Courses> {
@@ -235,6 +250,12 @@ fun UniMateNavHost(
                     }
                     composable<AppRoute.CalendarTasks> {
                         CalendarTasksScreen(shellState = shellState)
+                    }
+                    composable<AppRoute.ScheduleBuilder> {
+                        ScheduleBuilderScreen(shellState = shellState)
+                    }
+                    composable<AppRoute.DegreeRoadmap> {
+                        DegreeRoadmapScreen(shellState = shellState)
                     }
                     composable<AppRoute.Settings> { backStackEntry ->
                         val settingsArgs = backStackEntry.toRoute<AppRoute.Settings>()
@@ -260,6 +281,8 @@ private fun NavDestination?.isRoute(route: AppRoute): Boolean {
         AppRoute.Courses -> hasRoute<AppRoute.Courses>()
         AppRoute.Gpa -> hasRoute<AppRoute.Gpa>()
         AppRoute.CalendarTasks -> hasRoute<AppRoute.CalendarTasks>()
+        AppRoute.ScheduleBuilder -> hasRoute<AppRoute.ScheduleBuilder>()
+        AppRoute.DegreeRoadmap -> hasRoute<AppRoute.DegreeRoadmap>()
         is AppRoute.Settings -> hasRoute<AppRoute.Settings>()
     }
 }

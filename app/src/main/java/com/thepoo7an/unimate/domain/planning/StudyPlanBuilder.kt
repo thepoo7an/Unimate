@@ -13,8 +13,7 @@ data class StudyPlanItem(val courseId: String, val examId: String, val minutes: 
 data class StudyPlanDay(val offset: Int, val date: LocalDate, val items: List<StudyPlanItem>)
 
 /**
- * Countdown and study plan for upcoming exams. Mirrors `buildStudyPlan` and `daysUntil` in
- * web/js/planning.js, so both platforms give the same plan.
+ * Countdown and study plan for upcoming exams.
  *
  * - About [dailyMinutes] a day is split across courses that still have an upcoming exam.
  * - A course with a nearer exam gets a larger share (weight = 1 / days left).

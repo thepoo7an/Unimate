@@ -22,6 +22,7 @@ import com.thepoo7an.unimate.domain.model.StudyTask
 import com.thepoo7an.unimate.domain.model.ThemeMode
 import com.thepoo7an.unimate.domain.model.UserPreferences
 import com.thepoo7an.unimate.domain.model.WeekType
+import com.thepoo7an.unimate.domain.notification.ClassScheduleSync
 import com.thepoo7an.unimate.domain.notification.TaskReminderScheduler
 import com.thepoo7an.unimate.domain.repository.AssessmentRepository
 import com.thepoo7an.unimate.domain.repository.AttendanceRepository
@@ -68,6 +69,18 @@ class FakeSettingsRepository : SettingsRepository {
 
     override suspend fun setBackupReminderSnoozedUntil(epochMillis: Long) {
         state.value = state.value.copy(backupReminderSnoozedUntil = epochMillis)
+    }
+
+    override suspend fun setClassRemindersEnabled(enabled: Boolean) {
+        state.value = state.value.copy(classRemindersEnabled = enabled)
+    }
+
+    override suspend fun setClassReminderMinutesBefore(minutes: Int) {
+        state.value = state.value.copy(classReminderMinutesBefore = minutes)
+    }
+
+    override suspend fun setAutoDndEnabled(enabled: Boolean) {
+        state.value = state.value.copy(autoDndEnabled = enabled)
     }
 }
 
@@ -459,6 +472,24 @@ class FakeTaskReminderScheduler : TaskReminderScheduler {
 
     override fun rescheduleAll(tasks: List<StudyTask>) {
         tasks.forEach(::schedule)
+    }
+}
+
+class FakeClassScheduleSync : ClassScheduleSync {
+    var rescheduleCount: Int = 0
+    val cancelledSessionIds = mutableListOf<String>()
+    var widgetRefreshCount: Int = 0
+
+    override suspend fun rescheduleAll() {
+        rescheduleCount += 1
+    }
+
+    override fun cancelSession(sessionId: String) {
+        cancelledSessionIds.add(sessionId)
+    }
+
+    override fun refreshWidget() {
+        widgetRefreshCount += 1
     }
 }
 

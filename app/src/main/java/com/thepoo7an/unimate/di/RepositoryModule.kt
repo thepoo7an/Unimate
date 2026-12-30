@@ -1,6 +1,7 @@
 package com.thepoo7an.unimate.di
 
 import com.thepoo7an.unimate.data.notification.AlarmTaskReminderScheduler
+import com.thepoo7an.unimate.data.notification.ClassScheduleAlarmScheduler
 import com.thepoo7an.unimate.data.repository.AssessmentRepositoryImpl
 import com.thepoo7an.unimate.data.repository.AttendanceRepositoryImpl
 import com.thepoo7an.unimate.data.repository.BackupRepositoryImpl
@@ -11,6 +12,7 @@ import com.thepoo7an.unimate.data.repository.SemesterRepositoryImpl
 import com.thepoo7an.unimate.data.repository.SettingsRepositoryImpl
 import com.thepoo7an.unimate.data.repository.StudyNoteRepositoryImpl
 import com.thepoo7an.unimate.data.repository.TaskRepositoryImpl
+import com.thepoo7an.unimate.domain.notification.ClassScheduleSync
 import com.thepoo7an.unimate.domain.notification.TaskReminderScheduler
 import com.thepoo7an.unimate.domain.repository.AssessmentRepository
 import com.thepoo7an.unimate.domain.repository.AttendanceRepository
@@ -67,6 +69,10 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindTaskReminderScheduler(impl: AlarmTaskReminderScheduler): TaskReminderScheduler
+
+    @Binds
+    @Singleton
+    abstract fun bindClassScheduleSync(impl: ClassScheduleAlarmScheduler): ClassScheduleSync
 
     @Binds
     @Singleton

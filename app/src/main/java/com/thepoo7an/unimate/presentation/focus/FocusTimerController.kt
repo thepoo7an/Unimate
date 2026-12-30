@@ -1,7 +1,12 @@
 package com.thepoo7an.unimate.presentation.focus
 
+import android.content.Context
 import com.thepoo7an.unimate.data.preferences.FocusSessionStore
+import com.thepoo7an.unimate.data.preferences.PersistedFocusTimerState
 import com.thepoo7an.unimate.domain.planning.FocusSession
+import com.thepoo7an.unimate.widget.WidgetUpdater
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -21,7 +26,7 @@ enum class FocusMode { WORK, BREAK }
 
 /**
  * Timer state. [endAtMillis] is set while running, so the clock stays correct even when the
- * ticker is late. [tickMillis] changes every second so collectors refresh the clock.
+ * ticker is late or the app restarts. [tickMillis] changes every second so collectors refresh the clock.
  */
 data class FocusTimerState(
     val mode: FocusMode = FocusMode.WORK,
@@ -39,14 +44,15 @@ data class FocusTimerState(
 }
 
 /**
- * Pomodoro timer (25 min work, 5 min break). Kept as a singleton so it keeps running when the
- * user switches tabs, like the web timer module. Work time is saved when a work phase ends or
- * when the user finishes. A process restart resets the timer, as on the web.
- * All state changes run on the main dispatcher, so they do not race with the ticker.
+ * Pomodoro timer (25 min work, 5 min break). Persists running/paused state in DataStore so it
+ * survives process death, shows an ongoing countdown notification with Pause/Resume/Finish/Reset,
+ * and schedules an alarm when a phase finishes.
  */
 @Singleton
 class FocusTimerController @Inject constructor(
-    private val store: FocusSessionStore
+    @param:ApplicationContext private val context: Context,
+    private val store: FocusSessionStore,
+    private val notificationHelper: FocusTimerNotificationHelper
 ) {
     companion object {
         const val WORK_SECONDS = 25 * 60
@@ -58,27 +64,92 @@ class FocusTimerController @Inject constructor(
     val state: StateFlow<FocusTimerState> = _state.asStateFlow()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val hydrated = CompletableDeferred<Unit>()
     private var tickJob: Job? = null
+
+    init {
+        scope.launch {
+            try {
+                hydrate()
+            } finally {
+                hydrated.complete(Unit)
+            }
+        }
+    }
+
+    suspend fun awaitHydration() {
+        hydrated.await()
+    }
+
+    private suspend fun hydrate() {
+        val saved = store.readTimerState()
+        val mode = if (saved.mode == FocusMode.BREAK.name) FocusMode.BREAK else FocusMode.WORK
+        val now = System.currentTimeMillis()
+        val endAt = saved.endAtMillis
+        if (endAt != null && endAt <= now) {
+            // Phase finished while the app process was dead.
+            if (mode == FocusMode.WORK) {
+                store.add(FocusSession(saved.courseId, WORK_SECONDS / 60, endAt))
+                WidgetUpdater.requestUpdate(context)
+            }
+            val nextMode = if (mode == FocusMode.WORK) FocusMode.BREAK else FocusMode.WORK
+            val nextState = FocusTimerState(
+                mode = nextMode,
+                remainingSeconds = if (nextMode == FocusMode.WORK) WORK_SECONDS else BREAK_SECONDS,
+                endAtMillis = null,
+                courseId = saved.courseId,
+                tickMillis = now
+            )
+            _state.value = nextState
+            persist(nextState)
+            notificationHelper.cancelNotification()
+            notificationHelper.cancelCompletionAlarm()
+        } else {
+            val restored = FocusTimerState(
+                mode = mode,
+                remainingSeconds = saved.remainingSeconds.coerceIn(0, WORK_SECONDS),
+                endAtMillis = endAt,
+                courseId = saved.courseId,
+                tickMillis = now
+            )
+            _state.value = restored
+            if (endAt != null) {
+                startTicker()
+                notificationHelper.updateNotification(restored)
+            }
+        }
+    }
 
     fun setCourse(courseId: String?) {
         val current = _state.value
-        if (!current.running) _state.value = current.copy(courseId = courseId)
+        if (!current.running) {
+            val updated = current.copy(courseId = courseId)
+            _state.value = updated
+            persistAsync(updated)
+        }
     }
 
     fun toggle() {
         val now = System.currentTimeMillis()
         val current = _state.value
-        if (current.running) {
+        val updated = if (current.running) {
             stopTicker()
-            _state.value = current.copy(
+            current.copy(
                 remainingSeconds = current.secondsLeft(now),
                 endAtMillis = null,
                 tickMillis = now
             )
         } else {
-            _state.value = current.copy(endAtMillis = now + current.remainingSeconds * 1000L, tickMillis = now)
+            val next = current.copy(
+                endAtMillis = now + current.remainingSeconds * 1000L,
+                tickMillis = now
+            )
             startTicker()
+            next
         }
+        _state.value = updated
+        persistAsync(updated)
+        notificationHelper.updateNotification(updated)
     }
 
     /** Saves the worked minutes of the current work phase (if any) and resets the timer. */
@@ -90,12 +161,27 @@ class FocusTimerController @Inject constructor(
             saveMinutes(current.courseId, workedSeconds / 60, now)
         }
         stopTicker()
-        _state.value = FocusTimerState(courseId = current.courseId, tickMillis = now)
+        val resetState = FocusTimerState(courseId = current.courseId, tickMillis = now)
+        _state.value = resetState
+        persistAsync(resetState)
+        notificationHelper.cancelNotification()
+        notificationHelper.cancelCompletionAlarm()
     }
 
     fun reset() {
         stopTicker()
-        _state.value = FocusTimerState(courseId = _state.value.courseId)
+        val resetState = FocusTimerState(courseId = _state.value.courseId)
+        _state.value = resetState
+        persistAsync(resetState)
+        notificationHelper.cancelNotification()
+        notificationHelper.cancelCompletionAlarm()
+    }
+
+    fun onAlarmComplete() {
+        val now = System.currentTimeMillis()
+        val current = _state.value
+        if (!current.running) return
+        completePhase(current, now)
     }
 
     private fun startTicker() {
@@ -124,21 +210,46 @@ class FocusTimerController @Inject constructor(
             _state.value = current.copy(tickMillis = now)
             return
         }
-        // Phase finished: save a work phase, then switch to the next phase, idle.
+        completePhase(current, now)
+    }
+
+    private fun completePhase(current: FocusTimerState, now: Long) {
         val wasWork = current.mode == FocusMode.WORK
         stopTicker()
         if (wasWork) saveMinutes(current.courseId, WORK_SECONDS / 60, now)
         val nextMode = if (wasWork) FocusMode.BREAK else FocusMode.WORK
-        _state.value = current.copy(
+        val nextState = current.copy(
             mode = nextMode,
             remainingSeconds = if (nextMode == FocusMode.WORK) WORK_SECONDS else BREAK_SECONDS,
             endAtMillis = null,
             tickMillis = now
         )
+        _state.value = nextState
+        persistAsync(nextState)
+        notificationHelper.cancelCompletionAlarm()
+        notificationHelper.showPhaseComplete(finishedWork = wasWork)
     }
 
     private fun saveMinutes(courseId: String?, minutes: Int, endedAtMillis: Long) {
         if (minutes < MIN_SAVE_MINUTES) return
-        scope.launch { store.add(FocusSession(courseId, minutes, endedAtMillis)) }
+        scope.launch {
+            store.add(FocusSession(courseId, minutes, endedAtMillis))
+            WidgetUpdater.requestUpdate(context)
+        }
+    }
+
+    private fun persistAsync(state: FocusTimerState) {
+        scope.launch { persist(state) }
+    }
+
+    private suspend fun persist(state: FocusTimerState) {
+        store.saveTimerState(
+            PersistedFocusTimerState(
+                mode = state.mode.name,
+                remainingSeconds = state.remainingSeconds,
+                endAtMillis = state.endAtMillis,
+                courseId = state.courseId
+            )
+        )
     }
 }

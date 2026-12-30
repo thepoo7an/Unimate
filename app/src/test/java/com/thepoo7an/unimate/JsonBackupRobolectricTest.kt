@@ -12,7 +12,10 @@ import com.thepoo7an.unimate.data.local.entity.CourseEntity
 import com.thepoo7an.unimate.data.local.entity.SemesterEntity
 import com.thepoo7an.unimate.data.local.entity.StudyNoteEntity
 import com.thepoo7an.unimate.data.local.entity.TaskEntity
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.thepoo7an.unimate.data.preferences.FocusSessionStore
 import com.thepoo7an.unimate.data.repository.BackupRepositoryImpl
+import com.thepoo7an.unimate.domain.planning.FocusSession
 import com.thepoo7an.unimate.domain.model.AppLanguage
 import com.thepoo7an.unimate.domain.model.AssessmentType
 import com.thepoo7an.unimate.domain.model.AttendanceStatus
@@ -50,6 +53,8 @@ class JsonBackupRobolectricTest {
     private lateinit var database: UniMateDatabase
     private lateinit var settingsRepository: FakeSettingsRepository
     private lateinit var reminderScheduler: FakeTaskReminderScheduler
+    private lateinit var focusSessionStore: FocusSessionStore
+    private lateinit var dataStoreFile: java.io.File
     private lateinit var backupRepository: BackupRepositoryImpl
 
     @Before
@@ -60,18 +65,27 @@ class JsonBackupRobolectricTest {
             .build()
         settingsRepository = FakeSettingsRepository()
         reminderScheduler = FakeTaskReminderScheduler()
+        dataStoreFile = java.io.File.createTempFile("focus_test_", ".preferences_pb")
+        val dataStore = PreferenceDataStoreFactory.create(
+            produceFile = { dataStoreFile }
+        )
+        focusSessionStore = FocusSessionStore(dataStore)
         backupRepository = BackupRepositoryImpl(
             context = context,
             database = database,
             settingsRepository = settingsRepository,
             reminderScheduler = reminderScheduler,
-            jsonBackupManager = JsonBackupManager(ValidateGradingRulesUseCase())
+            jsonBackupManager = JsonBackupManager(ValidateGradingRulesUseCase()),
+            focusSessionStore = focusSessionStore
         )
     }
 
     @After
     fun tearDown() {
         database.close()
+        if (::dataStoreFile.isInitialized) {
+            dataStoreFile.delete()
+        }
     }
 
     @Test
@@ -199,6 +213,10 @@ class JsonBackupRobolectricTest {
             )
         )
 
+        focusSessionStore.add(
+            FocusSession(courseId = "course-1", minutes = 25, endedAtMillis = now + 2_000L)
+        )
+
         val exportResult = backupRepository.exportToJson()
         assertTrue(exportResult is BackupExportResult.Success)
         val exported = exportResult as BackupExportResult.Success
@@ -206,6 +224,7 @@ class JsonBackupRobolectricTest {
         assertEquals(1, exported.summary.semesterCount)
         assertEquals(1, exported.summary.courseCount)
         assertEquals(1, exported.summary.taskCount)
+        assertEquals(1, exported.summary.focusSessionCount)
         assertTrue(!exported.json.contains("lastBackupExportAt"))
         assertTrue(!exported.json.contains("backupReminderSnoozedUntil"))
 
@@ -262,6 +281,10 @@ class JsonBackupRobolectricTest {
         assertEquals(2, database.taskDao().getAllRaw().size)
         assertEquals(1, database.taskDao().observeAll().first().size)
         assertEquals(1, database.studyNoteDao().getAllRaw().size)
+        val restoredFocus = focusSessionStore.getAll()
+        assertEquals(1, restoredFocus.size)
+        assertEquals("course-1", restoredFocus.first().courseId)
+        assertEquals(25, restoredFocus.first().minutes)
 
         assertTrue(reminderScheduler.cancelledTaskIds.contains("stale-task"))
         assertTrue(reminderScheduler.scheduledTaskIds.contains("task-active"))
@@ -343,5 +366,28 @@ class JsonBackupRobolectricTest {
         val remaining = database.semesterDao().getAllRaw()
         assertEquals(1, remaining.size)
         assertEquals("existing-sem", remaining.first().id)
+    }
+
+    @Test
+    fun `legacy backup without focusSessions field still validates and restores`() = runTest {
+        val now = 1_760_000_000_000L
+        database.semesterDao().upsert(
+            SemesterEntity(
+                id = "legacy-sem",
+                title = "بهار ۱۴۰۵",
+                startDate = now,
+                endDate = now + 86_400_000L,
+                isActive = true,
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+        val exported = (backupRepository.exportToJson() as BackupExportResult.Success).json
+        val withoutFocus = exported.replace(Regex(""",\s*"focusSessions"\s*:\s*\[.*?]"""), "")
+        val inspection = backupRepository.inspectBackupJson(withoutFocus)
+        assertTrue(inspection is BackupInspectionResult.Valid)
+        val restore = backupRepository.restoreFromJson(withoutFocus)
+        assertTrue(restore is BackupOperationResult.Success)
+        assertEquals(0, focusSessionStore.getAll().size)
     }
 }

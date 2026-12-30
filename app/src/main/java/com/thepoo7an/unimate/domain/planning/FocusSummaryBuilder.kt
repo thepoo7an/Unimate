@@ -22,7 +22,7 @@ data class FocusSummary(
 
 /**
  * Focus totals for today, the last 7 days, and all time, plus per-course totals.
- * Mirrors `summarizeFocus` in web/js/planning.js. Negative or invalid minutes count as 0.
+ * Negative or invalid minutes count as 0.
  */
 object FocusSummaryBuilder {
 

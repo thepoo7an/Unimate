@@ -20,8 +20,7 @@ sealed interface GradeNeedResult {
 }
 
 /**
- * Grade needed on the remaining exams of one course. Mirrors `requiredScoreForTarget` in
- * web/js/planning.js, so both platforms give the same answer (see shared/fixtures).
+ * Grade needed on the remaining exams of one course.
  *
  * Each exam contributes `score / maxScore * maxGrade * weight / 100` to the course grade.
  * Weights must total 100 so the remaining weight is well defined.

@@ -17,4 +17,7 @@ interface SettingsRepository {
     suspend fun resetGradingRulesToDefault()
     suspend fun setLastBackupExportAt(epochMillis: Long)
     suspend fun setBackupReminderSnoozedUntil(epochMillis: Long)
+    suspend fun setClassRemindersEnabled(enabled: Boolean)
+    suspend fun setClassReminderMinutesBefore(minutes: Int)
+    suspend fun setAutoDndEnabled(enabled: Boolean)
 }

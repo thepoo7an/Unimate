@@ -13,7 +13,7 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 
 /**
- * Builds an iCalendar (.ics) document. Mirrors `buildIcs` in web/js/planning.js.
+ * Builds an iCalendar (.ics) document.
  *
  * - Classes repeat weekly for one semester (16 weeks; 8 for odd/even, with INTERVAL=2).
  *   Times are floating local time, so the phone's own zone applies on import.

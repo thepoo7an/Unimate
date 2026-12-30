@@ -22,6 +22,7 @@ import com.thepoo7an.unimate.domain.model.ThemeMode
 import com.thepoo7an.unimate.domain.model.UniMateBackupSchema
 import com.thepoo7an.unimate.domain.model.UserPreferences
 import com.thepoo7an.unimate.domain.model.WeekType
+import com.thepoo7an.unimate.domain.planning.FocusSession
 import com.thepoo7an.unimate.domain.usecase.GradingRuleValidationResult
 import com.thepoo7an.unimate.domain.usecase.ValidateGradingRulesUseCase
 import kotlinx.serialization.Serializable
@@ -155,6 +156,13 @@ data class BackupStudyNoteDto(
 )
 
 @Serializable
+data class BackupFocusSessionDto(
+    val courseId: String? = null,
+    val minutes: Int,
+    val endedAtMillis: Long
+)
+
+@Serializable
 data class UniMateBackupEnvelope(
     val schemaVersion: Int,
     val appId: String,
@@ -166,7 +174,8 @@ data class UniMateBackupEnvelope(
     val assessments: List<BackupAssessmentDto> = emptyList(),
     val attendanceRecords: List<BackupAttendanceDto> = emptyList(),
     val tasks: List<BackupTaskDto> = emptyList(),
-    val studyNotes: List<BackupStudyNoteDto> = emptyList()
+    val studyNotes: List<BackupStudyNoteDto> = emptyList(),
+    val focusSessions: List<BackupFocusSessionDto> = emptyList()
 )
 
 data class ValidatedBackupSnapshot(
@@ -178,7 +187,8 @@ data class ValidatedBackupSnapshot(
     val assessments: List<AssessmentEntity>,
     val attendanceRecords: List<AttendanceEntity>,
     val tasks: List<TaskEntity>,
-    val studyNotes: List<StudyNoteEntity>
+    val studyNotes: List<StudyNoteEntity>,
+    val focusSessions: List<FocusSession> = emptyList()
 )
 
 sealed interface BackupParseOutcome {
@@ -205,6 +215,7 @@ class JsonBackupManager @Inject constructor(
         attendanceRecords: List<AttendanceEntity>,
         tasks: List<TaskEntity>,
         studyNotes: List<StudyNoteEntity>,
+        focusSessions: List<FocusSession> = emptyList(),
         exportedAtUtc: Long = System.currentTimeMillis()
     ): Pair<String, BackupSummary> {
         val envelope = UniMateBackupEnvelope(
@@ -328,6 +339,13 @@ class JsonBackupManager @Inject constructor(
                     deletedAt = it.deletedAt,
                     syncStatus = it.syncStatus.name
                 )
+            },
+            focusSessions = focusSessions.map {
+                BackupFocusSessionDto(
+                    courseId = it.courseId,
+                    minutes = it.minutes,
+                    endedAtMillis = it.endedAtMillis
+                )
             }
         )
 
@@ -340,7 +358,8 @@ class JsonBackupManager @Inject constructor(
             assessmentCount = assessments.count { it.deletedAt == null },
             attendanceCount = attendanceRecords.count { it.deletedAt == null },
             taskCount = tasks.count { it.deletedAt == null },
-            noteCount = studyNotes.count { it.deletedAt == null }
+            noteCount = studyNotes.count { it.deletedAt == null },
+            focusSessionCount = focusSessions.size
         )
         return json.encodeToString(envelope) to summary
     }
@@ -614,6 +633,21 @@ class JsonBackupManager @Inject constructor(
             )
         }
 
+        val focusSessions = mutableListOf<FocusSession>()
+        for (dto in envelope.focusSessions) {
+            if (dto.minutes <= 0 || dto.endedAtMillis <= 0L) {
+                return BackupParseOutcome.Invalid(BackupError.InvalidEntityData)
+            }
+            val safeCourseId = dto.courseId?.takeIf { it in courseIds }
+            focusSessions.add(
+                FocusSession(
+                    courseId = safeCourseId,
+                    minutes = dto.minutes,
+                    endedAtMillis = dto.endedAtMillis
+                )
+            )
+        }
+
         val summary = BackupSummary(
             schemaVersion = envelope.schemaVersion,
             exportedAtUtc = envelope.exportedAtUtc,
@@ -623,7 +657,8 @@ class JsonBackupManager @Inject constructor(
             assessmentCount = assessments.count { it.deletedAt == null },
             attendanceCount = attendanceRecords.count { it.deletedAt == null },
             taskCount = tasks.count { it.deletedAt == null },
-            noteCount = notes.count { it.deletedAt == null }
+            noteCount = notes.count { it.deletedAt == null },
+            focusSessionCount = focusSessions.size
         )
 
         return BackupParseOutcome.Valid(
@@ -641,7 +676,8 @@ class JsonBackupManager @Inject constructor(
                 assessments = assessments,
                 attendanceRecords = attendanceRecords,
                 tasks = tasks,
-                studyNotes = notes
+                studyNotes = notes,
+                focusSessions = focusSessions
             )
         )
     }

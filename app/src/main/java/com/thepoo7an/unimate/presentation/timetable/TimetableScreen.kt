@@ -67,6 +67,9 @@ import com.thepoo7an.unimate.presentation.components.UniMateEmptyStateCard
 import com.thepoo7an.unimate.presentation.navigation.AppShellUiState
 import com.thepoo7an.unimate.presentation.theme.CourseAccentColors
 import com.thepoo7an.unimate.presentation.util.JalaliDateFormatter
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.QrCode2
+import com.thepoo7an.unimate.presentation.share.ScheduleShareDialog
 import com.thepoo7an.unimate.presentation.util.PersianDigits
 
 @Composable
@@ -74,12 +77,21 @@ fun TimetableScreen(
     shellState: AppShellUiState.Ready,
     onNavigateToCourses: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenScheduleBuilder: () -> Unit = {},
     viewModel: TimetableViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     var sessionEditorTarget by remember { mutableStateOf<Pair<Boolean, ClassSession?>>(false to null) }
     var sessionDeleteTarget by remember { mutableStateOf<TimetableSessionItem?>(null) }
+    var showShareDialog by remember { mutableStateOf(false) }
+
+    if (showShareDialog) {
+        ScheduleShareDialog(
+            language = shellState.language,
+            onDismiss = { showShareDialog = false }
+        )
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         if (state.activeSemester == null || state.availableCourses.isEmpty()) {
@@ -155,6 +167,48 @@ fun TimetableScreen(
                                 ) {
                                     Text(text = stringResource(labelRes))
                                 }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            androidx.compose.material3.OutlinedButton(
+                                onClick = onOpenScheduleBuilder,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("timetable_builder_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.AutoAwesome,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.builder_short_label),
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(start = 6.dp)
+                                )
+                            }
+                            androidx.compose.material3.OutlinedButton(
+                                onClick = { showShareDialog = true },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("timetable_qr_share_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.QrCode2,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.qr_short_label),
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(start = 6.dp)
+                                )
                             }
                         }
                     }

@@ -24,21 +24,30 @@ data class SearchResults(
 }
 
 /**
- * Search across courses, tasks, exams, and notes. Mirrors `searchEverything` in
- * web/js/planning.js: case-insensitive, Arabic yeh and kaf are mapped to Persian, deleted
- * records are skipped, and each kind is capped at [MAX_RESULTS_PER_KIND].
+ * Search across courses, tasks, exams, and notes: case-insensitive, Arabic yeh and kaf are
+ * mapped to Persian, deleted records are skipped, and each kind is capped at [MAX_RESULTS_PER_KIND].
  */
 object GlobalSearch {
 
     const val MAX_RESULTS_PER_KIND = 20
 
-    fun normalize(text: String): String =
-        Normalizer.normalize(text, Normalizer.Form.NFKC)
+    fun normalize(text: String): String {
+        val base = Normalizer.normalize(text, Normalizer.Form.NFKC)
             .replace('\u064A', '\u06CC') // Arabic yeh -> Persian yeh
             .replace('\u0649', '\u06CC') // Alef maksura -> Persian yeh
             .replace('\u0643', '\u06A9') // Arabic kaf -> Persian kaf
             .trim()
             .lowercase()
+        val sb = StringBuilder(base.length)
+        for (ch in base) {
+            when (ch) {
+                in '\u06F0'..'\u06F9' -> sb.append(('0'.code + (ch.code - '\u06F0'.code)).toChar())
+                in '\u0660'..'\u0669' -> sb.append(('0'.code + (ch.code - '\u0660'.code)).toChar())
+                else -> sb.append(ch)
+            }
+        }
+        return sb.toString()
+    }
 
     fun search(
         courses: List<Course>,
