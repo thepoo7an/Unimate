@@ -3,7 +3,7 @@ package com.thepoo7an.unimate.data.ai
 import kotlinx.serialization.Serializable
 
 /**
- * Structured JSON schema payload returned directly by Gemini via Firebase AI Logic.
+ * Structured schedule extracted on-device from screenshots (Tesseract OCR + ScheduleTextParser).
  */
 @Serializable
 data class ExtractedSchedulePayload(

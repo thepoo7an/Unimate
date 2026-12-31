@@ -6,12 +6,12 @@
 
 **دستیار دانشجویی ۱۰۰٪ آفلاین برای دانشجویان دانشگاه‌های ایران**
 
-![Version](https://img.shields.io/badge/version-1.1.0-7CB8FF?style=flat-square&labelColor=0D1322)
+![Version](https://img.shields.io/badge/version-1.2.0-7CB8FF?style=flat-square&labelColor=0D1322)
 ![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%2B)-34D399?style=flat-square&labelColor=0D1322)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4-A5B4FC?style=flat-square&labelColor=0D1322)
 ![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-7CB8FF?style=flat-square&labelColor=0D1322)
 ![Offline](https://img.shields.io/badge/Core%20Features-Offline--First-34D399?style=flat-square&labelColor=0D1322)
-![AI](https://img.shields.io/badge/AI%20Photo%20Scan-Optional-A5B4FC?style=flat-square&labelColor=0D1322)
+![OCR](https://img.shields.io/badge/Photo%20Scan-On--Device%20OCR-A5B4FC?style=flat-square&labelColor=0D1322)
 ![License](https://img.shields.io/badge/License-MIT-FBBF24?style=flat-square&labelColor=0D1322)
 
 **[English README](README.en.md)** • [چرا یونی‌میت؟](#چرا-یونیمیت) • [امکانات](#امکانات-کلیدی) • [ساخت پروژه](#ساخت-پروژه-از-خط-فرمان) • [مشارکت](CONTRIBUTING.md) • [حریم خصوصی](#حریم-خصوصی-و-مجوزها)
@@ -34,8 +34,8 @@
 
 | ویژگی | یونی‌میت |
 | :--- | :--- |
-| نیاز به اینترنت یا ثبت‌نام | **صفر برای امکانات اصلی** (اینترنت فقط برای اسکن اختیاری عکس با هوش مصنوعی) |
-| اسکن هوشمند عکس | **بله** — تبدیل اسکرین‌شات گلستان/آموزشیار و کارت امتحان به برنامه هفتگی و تاریخ امتحان |
+| نیاز به اینترنت یا ثبت‌نام | **صفر** — حتی اسکن عکس هم روی خود گوشی انجام می‌شود |
+| اسکن عکس آفلاین | **بله** (OCR فارسی روی گوشی با Tesseract) — تبدیل اسکرین‌شات گلستان/آموزشیار و کارت امتحان به برنامه هفتگی و تاریخ امتحان |
 | تبلیغات و ردیابی | **ندارد** |
 | بومی‌سازی برای دانشگاه‌های ایران | تقویم جلالی بومی، شروع هفته از شنبه، هفته‌های فرد/زوج، معدل ۲۰ نمره‌ای و قانون مشروطی |
 | زبان و طراحی | فارسی (پیش‌فرض، RTL، فونت داخلی `Vazirmatn`) و انگلیسی (LTR) با تم شیشه‌ای تیره/روشن |
@@ -71,7 +71,7 @@
 
 ## دانلود
 
-آخرین APK امضاشده (و AAB) به همراه فایل checksum را از [صفحه‌ی Releases](https://github.com/thepoo7an/Unimate/releases/latest) دریافت کنید. نسخه‌ی فعلی: **1.1.0**.
+آخرین APK امضاشده (و AAB) به همراه فایل checksum را از [صفحه‌ی Releases](https://github.com/thepoo7an/Unimate/releases/latest) دریافت کنید. نسخه‌ی فعلی: **1.2.0**.
 
 ## حریم خصوصی و مجوزها
 
@@ -79,7 +79,6 @@
 
 | مجوز | دلیل استفاده |
 | :--- | :--- |
-| `INTERNET` | **اختیاری** — فقط هنگام استفاده از قابلیت «اسکن عکس برنامه و امتحان» برای ارسال عکس انتخاب‌شده به Gemini (Firebase AI Logic) |
 | `POST_NOTIFICATIONS` | نمایش یادآور کلاس‌ها، امتحانات، کارها و تایمر تمرکز (در اندروید ۱۳ و بالاتر) |
 | `RECEIVE_BOOT_COMPLETED` | زمان‌بندی مجدد یادآورها پس از روشن شدن دوباره گوشی یا به‌روزرسانی اپ |
 | `ACCESS_NOTIFICATION_POLICY` | اختیاری — فعال‌سازی حالت سکوت خودکار هنگام شروع کلاس‌ها |

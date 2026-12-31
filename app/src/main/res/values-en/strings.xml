@@ -811,19 +811,19 @@
     <string name="streak_badge_10_sessions">10 Sessions</string>
     <string name="streak_badge_50_min">50+ Min Focus</string>
     <string name="streak_badge_active_term">Active Term</string>
-    <!-- AI Photo Timetable & Exam Scanner -->
+    <!-- Offline Photo Timetable & Exam Scanner -->
     <string name="photo_import_title">Scan Schedule &amp; Exams</string>
     <string name="photo_import_banner_title">Auto-Build Schedule from Photo</string>
     <string name="photo_import_banner_desc">Upload a screenshot of your timetable or exam card to auto-fill courses, sessions, and exam dates.</string>
     <string name="photo_import_banner_cta">Scan Photo</string>
-    <string name="photo_import_privacy_note">Optional feature: internet is only used when scanning a photo. All other UniMate features remain offline.</string>
+    <string name="photo_import_privacy_note">Scanning runs fully on your phone, no internet needed. Use a clear screenshot and review the result before importing.</string>
     <string name="photo_import_pick_button">Pick Screenshots (up to 3)</string>
     <string name="photo_import_pick_more">Add another photo</string>
-    <string name="photo_import_scan_button">Smart Scan &amp; Extract</string>
+    <string name="photo_import_scan_button">Scan &amp; Extract</string>
     <string name="photo_import_scanning">Reading timetable and exam dates...</string>
     <string name="photo_import_remove_image">Remove image</string>
     <string name="photo_import_error_title">Could Not Read Photo</string>
-    <string name="photo_import_error_timeout">The AI response timed out. Check your connection and try again.</string>
+    <string name="photo_import_error_timeout">Reading the photo took too long. Try a smaller or clearer screenshot.</string>
     <string name="photo_import_error_empty">No courses, sessions, or exams were found. Try a clearer screenshot.</string>
     <string name="photo_import_retry">Try Again</string>
     <string name="photo_import_preview_summary">%1$s course(s) • %2$s session(s) • %3$s exam(s) selected</string>
