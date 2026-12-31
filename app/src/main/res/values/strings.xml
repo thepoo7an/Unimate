@@ -862,4 +862,23 @@
     <string name="onboard_scan_loading">در حال خواندن هوشمند دروس و امتحانات...</string>
     <string name="onboard_scan_success_summary">%1$s درس، %2$s جلسه هفتگی و %3$s امتحان شناسایی شد و هنگام ورود به برنامه ثبت می‌شود.</string>
     <string name="onboard_scan_clear_cd">حذف نتیجه اسکن</string>
+    <string name="perm_title">مجوزهای برنامه</string>
+    <string name="perm_intro">پیش از شروع، این مجوزها را ببینید. هر مجوز برای چه کاری است و کدام‌ها از شما پرسیده می‌شود.</string>
+    <string name="perm_notifications_title">اعلان‌ها</string>
+    <string name="perm_notifications_desc">برای نمایش یادآور کلاس‌ها، امتحان‌ها، تکلیف‌ها و تایمر تمرکز. بدون آن یادآوری نشان داده نمی‌شود.</string>
+    <string name="perm_dnd_title">حالت سکوت خودکار</string>
+    <string name="perm_dnd_desc">اختیاری. برای فعال کردن حالت سکوت هنگام شروع کلاس. این دسترسی از تنظیمات سیستم داده می‌شود، نه با پنجره‌ی جداگانه.</string>
+    <string name="perm_internet_title">اینترنت</string>
+    <string name="perm_internet_desc">فقط برای قابلیت اختیاری «اسکن عکس برنامه و امتحان» با هوش مصنوعی. اگر از آن استفاده نکنید، برنامه چیزی به اینترنت ارسال نمی‌کند.</string>
+    <string name="perm_boot_title">اجرا بعد از روشن شدن گوشی</string>
+    <string name="perm_boot_desc">پس از ریستارت گوشی، یادآورها دوباره زمان‌بندی می‌شوند.</string>
+    <string name="perm_status_granted">داده شد</string>
+    <string name="perm_status_not_granted">داده نشده</string>
+    <string name="perm_status_optional">اختیاری</string>
+    <string name="perm_status_automatic">خودکار</string>
+    <string name="perm_action_allow">اجازه دادن</string>
+    <string name="perm_action_app_settings">تنظیمات برنامه</string>
+    <string name="perm_action_open_settings">باز کردن تنظیمات</string>
+    <string name="perm_footer">می‌توانید بدون دادن مجوز ادامه دهید؛ در این صورت قابلیت مربوط کار نمی‌کند. بعداً هم از تنظیمات اندروید می‌توانید مجوزها را تغییر دهید.</string>
+    <string name="perm_continue">ادامه</string>
 </resources>

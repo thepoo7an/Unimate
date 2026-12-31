@@ -63,6 +63,8 @@ All core features stay local on your device. Only four permissions exist in `And
 - `RECEIVE_BOOT_COMPLETED` — restores scheduled reminders after reboot or app update
 - `ACCESS_NOTIFICATION_POLICY` — optional auto Do-Not-Disturb during classes
 
+On first launch and after every app update, a **Permissions** screen explains each permission and asks for the ones that need approval through the official Android dialog. You can continue without granting any. CI checks every built APK against `.github/permissions-allowlist.txt`, so no unlisted permission can ship.
+
 > Checked and tuned for **Android 10 through 17** across Samsung One UI, Xiaomi HyperOS, Nothing OS, and Pixel (`minSdk 26`, `targetSdk 36`).
 
 ---
