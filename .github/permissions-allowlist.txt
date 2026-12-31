@@ -1,0 +1,6 @@
+# Permissions the built APK may declare. CI fails on any other permission.
+# Adding one here is a privacy decision: explain it in README (Privacy section) and in the permission screen.
+android.permission.INTERNET
+android.permission.POST_NOTIFICATIONS
+android.permission.RECEIVE_BOOT_COMPLETED
+android.permission.ACCESS_NOTIFICATION_POLICY
