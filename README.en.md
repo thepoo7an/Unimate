@@ -29,7 +29,7 @@ Most student planners are either cloud-locked, ad-heavy, or completely unaware o
 | Highlight | UniMate |
 | :--- | :--- |
 | Internet / Account Required | **None** — 100% local on-device |
-| Release APK Size | **~3 MB** (R8 + resource shrinking) |
+| Release APK Size | **~10 MB** (arm64, R8 + resource shrinking; includes the offline OCR engine) |
 | Calendar | Native `android.icu.util.PersianCalendar` (Jalali UI, UTC storage) |
 | Languages | **Persian (RTL, default)** & **English (LTR)** |
 | Open Source | **MIT License** |
