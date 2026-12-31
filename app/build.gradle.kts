@@ -45,8 +45,9 @@ android {
   buildTypes {
     release {
       isCrunchPngs = false
-      // Tesseract ships native code; ARM only keeps the universal APK small (x86 phones are rare).
-      ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+      // Tesseract ships native code; 64-bit ARM only keeps the APK small.
+      // 32-bit (armeabi-v7a) and x86 phones are not supported by release builds.
+      ndk { abiFilters += listOf("arm64-v8a") }
       // R8 shrinks and obfuscates code; resource shrinking removes unused resources.
       isMinifyEnabled = !disableR8
       isShrinkResources = !disableR8
