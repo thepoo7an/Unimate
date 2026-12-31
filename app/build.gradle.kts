@@ -5,7 +5,6 @@ plugins {
   alias(libs.plugins.hilt.android)
   alias(libs.plugins.kotlin.serialization)
   alias(libs.plugins.secrets)
-  alias(libs.plugins.google.services)
 }
 
 // Baseline switch for measuring R8 savings: ./gradlew assembleRelease -Punimate.disableR8=true
@@ -158,4 +157,10 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.tooling)
   "ksp"(libs.androidx.room.compiler)
   "ksp"(libs.hilt.compiler)
+}
+
+// Firebase (AI photo scan) needs app/google-services.json. The plugin is applied only when the
+// file exists, so builds without it still succeed; the AI feature is then unavailable at runtime.
+if (file("google-services.json").exists()) {
+  apply(plugin = "com.google.gms.google-services")
 }
