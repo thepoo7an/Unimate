@@ -5,7 +5,6 @@ plugins {
   alias(libs.plugins.hilt.android)
   alias(libs.plugins.kotlin.serialization)
   alias(libs.plugins.secrets)
-  alias(libs.plugins.google.services)
 }
 
 // Baseline switch for measuring R8 savings: ./gradlew assembleRelease -Punimate.disableR8=true
@@ -19,8 +18,8 @@ android {
     applicationId = "com.thepoo7an.unimate"
     minSdk = 26
     targetSdk = 36
-    versionCode = 2
-    versionName = "1.1.0"
+    versionCode = 3
+    versionName = "1.2.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -46,6 +45,9 @@ android {
   buildTypes {
     release {
       isCrunchPngs = false
+      // Tesseract ships native code; 64-bit ARM only keeps the APK small.
+      // 32-bit (armeabi-v7a) and x86 phones are not supported by release builds.
+      ndk { abiFilters += listOf("arm64-v8a") }
       // R8 shrinks and obfuscates code; resource shrinking removes unused resources.
       isMinifyEnabled = !disableR8
       isShrinkResources = !disableR8
@@ -90,13 +92,11 @@ ksp {
 secrets {
   propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
-  ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
 }
 
 // Unused network/cloud dependencies are commented out so v1 remains 100% offline and lightweight.
 dependencies {
   implementation(platform(libs.androidx.compose.bom))
-  implementation(platform(libs.firebase.bom))
   // implementation(libs.accompanist.permissions)
   implementation(libs.androidx.activity.compose)
   // implementation(libs.androidx.camera.camera2)
@@ -124,14 +124,10 @@ dependencies {
   implementation(libs.haze.materials)
   // implementation(libs.coil.compose)
   // implementation(libs.converter.moshi)
-  implementation(libs.firebase.ai)
-  // implementation(libs.firebase.firestore)
-  // implementation(libs.firebase.auth)
+  implementation(libs.tesseract4android)
   // implementation(libs.androidx.credentials)
   // implementation(libs.androidx.credentials.play.services)
   // implementation(libs.googleid)
-  implementation(libs.firebase.appcheck.recaptcha)
-  implementation(libs.firebase.appcheck.debug)
   implementation(libs.hilt.android)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)

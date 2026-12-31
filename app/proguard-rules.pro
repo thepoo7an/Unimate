@@ -19,3 +19,7 @@
     kotlinx.serialization.KSerializer serializer(...);
 }
 -keep,includedescriptorclasses class com.thepoo7an.unimate.**$$serializer { *; }
+
+# Tesseract4Android: the native library calls back into these Java classes via JNI.
+-keep class com.googlecode.tesseract.android.** { *; }
+-keep class com.googlecode.leptonica.android.** { *; }

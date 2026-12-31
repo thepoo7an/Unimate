@@ -19,6 +19,11 @@ dependencyResolutionManagement {
   repositories {
     google()
     mavenCentral()
+    // Tesseract4Android (offline OCR for the photo scanner) is published on JitPack only.
+    maven {
+      url = uri("https://jitpack.io")
+      content { includeGroup("cz.adaptech.tesseract4android") }
+    }
   }
 }
 

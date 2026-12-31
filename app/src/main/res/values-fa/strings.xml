@@ -811,19 +811,19 @@
     <string name="streak_badge_10_sessions">۱۰ پومودورو</string>
     <string name="streak_badge_50_min">۵۰+ دقیقه تمرکز</string>
     <string name="streak_badge_active_term">ترم فعال</string>
-    <!-- AI Photo Timetable & Exam Scanner -->
+    <!-- Offline Photo Timetable & Exam Scanner -->
     <string name="photo_import_title">اسکن عکس برنامه و امتحان</string>
     <string name="photo_import_banner_title">ساخت خودکار برنامه از روی عکس</string>
     <string name="photo_import_banner_desc">اسکرین‌شات گلستان، آموزشیار یا کارت امتحان را بده تا دروس، برنامه هفتگی و امتحانات خودش ثبت شود.</string>
     <string name="photo_import_banner_cta">اسکن عکس</string>
-    <string name="photo_import_privacy_note">این قابلیت اختیاری است و فقط هنگام اسکن از اینترنت استفاده می‌کند. بقیه بخش‌های یونی‌میت آفلاین می‌مانند.</string>
+    <string name="photo_import_privacy_note">اسکن کاملاً روی گوشی انجام می‌شود و به اینترنت نیاز ندارد. برای بهترین نتیجه از اسکرین‌شات واضح استفاده کنید و قبل از ثبت، نتیجه را بررسی کنید.</string>
     <string name="photo_import_pick_button">انتخاب عکس (حداکثر ۳ اسکرین‌شات)</string>
     <string name="photo_import_pick_more">افزودن عکس دیگر</string>
-    <string name="photo_import_scan_button">اسکن هوشمند و استخراج برنامه</string>
+    <string name="photo_import_scan_button">اسکن و استخراج برنامه</string>
     <string name="photo_import_scanning">در حال خواندن برنامه و تاریخ امتحانات...</string>
     <string name="photo_import_remove_image">حذف عکس</string>
     <string name="photo_import_error_title">خطا در خواندن عکس</string>
-    <string name="photo_import_error_timeout">پاسخ هوش مصنوعی دیر رسید. اینترنت را بررسی کنید و دوباره تلاش کنید.</string>
+    <string name="photo_import_error_timeout">خواندن عکس بیش از حد طول کشید. عکس کوچک‌تر یا واضح‌تری انتخاب کنید و دوباره تلاش کنید.</string>
     <string name="photo_import_error_empty">در عکس انتخاب‌شده هیچ درس، جلسه یا امتحانی پیدا نشد. عکس واضح‌تری انتخاب کنید.</string>
     <string name="photo_import_retry">تلاش مجدد</string>
     <string name="photo_import_preview_summary">%1$s درس • %2$s جلسه هفتگی • %3$s امتحان انتخاب‌شده</string>
@@ -859,7 +859,7 @@
     <string name="onboard_scan_subtitle">عکس برگه انتخاب واحد، برنامه هفتگی یا کارت امتحان را بدهید تا دروس، جلسات و تاریخ امتحانات خودکار اضافه شوند.</string>
     <string name="onboard_scan_cta">انتخاب عکس برگه انتخاب واحد (حداکثر ۳ عکس)</string>
     <string name="onboard_scan_replace_cta">اسکن مجدد یا جایگزینی عکس‌ها</string>
-    <string name="onboard_scan_loading">در حال خواندن هوشمند دروس و امتحانات...</string>
+    <string name="onboard_scan_loading">در حال خواندن دروس و امتحانات...</string>
     <string name="onboard_scan_success_summary">%1$s درس، %2$s جلسه هفتگی و %3$s امتحان شناسایی شد و هنگام ورود به برنامه ثبت می‌شود.</string>
     <string name="onboard_scan_clear_cd">حذف نتیجه اسکن</string>
 </resources>
