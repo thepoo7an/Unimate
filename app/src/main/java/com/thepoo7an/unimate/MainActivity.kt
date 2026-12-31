@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.thepoo7an.unimate.data.ai.configureAppCheck
 import com.thepoo7an.unimate.domain.model.AppLanguage
 import com.thepoo7an.unimate.presentation.navigation.AppShellViewModel
 import com.thepoo7an.unimate.presentation.navigation.UniMateNavHost
@@ -37,6 +38,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        configureAppCheck(this, intent)
         splashScreen.setKeepOnScreenCondition {
             !appShellViewModel.isReady.value ||
                 onboardingViewModel.uiState.value.gateState == OnboardingGateState.LOADING
@@ -97,7 +99,9 @@ class MainActivity : ComponentActivity() {
                             onPriorGpaChanged = onboardingViewModel::onPriorGpaChanged,
                             onFinalTermChanged = onboardingViewModel::onFinalTermChanged,
                             onRunAnalysis = onboardingViewModel::runAnalysis,
-                            onFinish = onboardingViewModel::finishAndEnterApp
+                            onFinish = onboardingViewModel::finishAndEnterApp,
+                            onScanRegistrationPhotos = onboardingViewModel::scanRegistrationPhotos,
+                            onClearScannedRegistration = onboardingViewModel::clearScannedRegistration
                         )
                     } else if (onboardingState.gateState == OnboardingGateState.COMPLETED) {
                         UniMateNavHost(

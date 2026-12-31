@@ -763,6 +763,66 @@ fun DashboardScreen(
             }
         }
 
+        // AI Photo Schedule & Exam Scanner Banner
+        item(key = "photo_import_banner") {
+            ObsidianGlassCard(
+                onClick = { onNavigate(AppRoute.PhotoImport) },
+                accentBorder = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxWidth()
+                    .staggeredEntrance(3)
+                    .testTag("dashboard_photo_import_banner")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    TintedIconBadge(
+                        icon = UniMateIcons.Outlined.PhotoLibrary,
+                        tint = MaterialTheme.colorScheme.tertiary,
+                        badgeSize = 40,
+                        iconSize = 20
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.photo_import_banner_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = stringResource(R.string.photo_import_banner_desc),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.tertiaryContainer
+                    ) {
+                        Text(
+                            text = stringResource(R.string.photo_import_banner_cta),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onTertiaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
+
         // 1b. Power Tools Row: #3 Final Calc, #4 Exam Mode, #5 Next Term Planner
         item(key = "power_tools_row") {
             Row(

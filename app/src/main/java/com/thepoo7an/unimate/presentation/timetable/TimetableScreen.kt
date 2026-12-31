@@ -32,6 +32,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -83,6 +84,7 @@ fun TimetableScreen(
     onNavigateToCourses: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenScheduleBuilder: () -> Unit = {},
+    onOpenPhotoImport: () -> Unit = {},
     viewModel: TimetableViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -132,6 +134,20 @@ fun TimetableScreen(
                         .testTag("timetable_go_to_courses_button")
                 ) {
                     Text(text = stringResource(R.string.timetable_go_to_courses))
+                }
+                FilledTonalButton(
+                    onClick = onOpenPhotoImport,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("timetable_photo_import_button")
+                ) {
+                    Icon(
+                        imageVector = UniMateIcons.Outlined.PhotoLibrary,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(text = stringResource(R.string.photo_import_title))
                 }
             }
         } else {

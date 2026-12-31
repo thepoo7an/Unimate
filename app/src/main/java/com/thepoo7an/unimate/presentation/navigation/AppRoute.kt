@@ -33,6 +33,9 @@ sealed interface AppRoute {
 
     @Serializable
     data object DegreeRoadmap : AppRoute
+
+    @Serializable
+    data object PhotoImport : AppRoute
 }
 
 enum class TopLevelDestination(
