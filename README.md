@@ -6,7 +6,7 @@
 
 **دستیار دانشجویی ۱۰۰٪ آفلاین برای دانشجویان دانشگاه‌های ایران**
 
-![Version](https://img.shields.io/badge/version-1.1.0-7CB8FF?style=flat-square&labelColor=0D1322)
+![Version](https://img.shields.io/badge/version-1.2.0-7CB8FF?style=flat-square&labelColor=0D1322)
 ![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%2B)-34D399?style=flat-square&labelColor=0D1322)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4-A5B4FC?style=flat-square&labelColor=0D1322)
 ![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-7CB8FF?style=flat-square&labelColor=0D1322)
@@ -71,7 +71,7 @@
 
 ## دانلود
 
-آخرین APK امضاشده (و AAB) به همراه فایل checksum را از [صفحه‌ی Releases](https://github.com/thepoo7an/Unimate/releases/latest) دریافت کنید. نسخه‌ی فعلی: **1.1.0**.
+آخرین APK امضاشده (و AAB) به همراه فایل checksum را از [صفحه‌ی Releases](https://github.com/thepoo7an/Unimate/releases/latest) دریافت کنید. نسخه‌ی فعلی: **1.2.0**.
 
 ## حریم خصوصی و مجوزها
 

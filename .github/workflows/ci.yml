@@ -27,6 +27,21 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Write google-services.json (optional)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            if echo "$GOOGLE_SERVICES_JSON" | base64 --decode > app/google-services.json 2>/dev/null && python3 -m json.tool app/google-services.json >/dev/null 2>&1; then
+              echo "google-services.json written (base64)"
+            else
+              printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+              echo "google-services.json written (raw JSON)"
+            fi
+          else
+            echo "GOOGLE_SERVICES_JSON secret not set; building without Firebase config"
+          fi
+
       - name: Generate debug keystore
         run: |
           if [ ! -f debug.keystore ]; then
@@ -62,6 +77,21 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+
+      - name: Write google-services.json (optional)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            if echo "$GOOGLE_SERVICES_JSON" | base64 --decode > app/google-services.json 2>/dev/null && python3 -m json.tool app/google-services.json >/dev/null 2>&1; then
+              echo "google-services.json written (base64)"
+            else
+              printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+              echo "google-services.json written (raw JSON)"
+            fi
+          else
+            echo "GOOGLE_SERVICES_JSON secret not set; building without Firebase config"
+          fi
 
       - name: Generate throwaway release keystore (CI only, not a real signing key)
         run: |

@@ -30,6 +30,22 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Write google-services.json (required for release)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            if echo "$GOOGLE_SERVICES_JSON" | base64 --decode > app/google-services.json 2>/dev/null && python3 -m json.tool app/google-services.json >/dev/null 2>&1; then
+              echo "google-services.json written (base64)"
+            else
+              printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+              echo "google-services.json written (raw JSON)"
+            fi
+          else
+            echo "Missing GOOGLE_SERVICES_JSON secret (AI photo scan would not work in this release)"
+            exit 1
+          fi
+
       - name: Decode release keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}

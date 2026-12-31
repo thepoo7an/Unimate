@@ -5,7 +5,16 @@ plugins {
   alias(libs.plugins.hilt.android)
   alias(libs.plugins.kotlin.serialization)
   alias(libs.plugins.secrets)
-  alias(libs.plugins.google.services)
+  alias(libs.plugins.google.services) apply false
+}
+
+// google-services.json is not committed. Apply the plugin only when the file exists
+// (locally, or written from the GOOGLE_SERVICES_JSON secret in CI), so builds without it
+// still compile; the optional AI photo scan then reports an error instead of crashing.
+if (file("google-services.json").exists()) {
+  apply(plugin = "com.google.gms.google-services")
+} else {
+  logger.warn("app/google-services.json not found: building without Firebase config (AI photo scan disabled).")
 }
 
 // Baseline switch for measuring R8 savings: ./gradlew assembleRelease -Punimate.disableR8=true
@@ -19,8 +28,8 @@ android {
     applicationId = "com.thepoo7an.unimate"
     minSdk = 26
     targetSdk = 36
-    versionCode = 2
-    versionName = "1.1.0"
+    versionCode = 3
+    versionName = "1.2.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
