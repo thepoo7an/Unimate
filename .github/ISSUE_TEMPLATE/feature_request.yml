@@ -1,0 +1,25 @@
+name: ✨ پیشنهاد قابلیت جدید (Feature Request)
+description: پیشنهاد ایده یا بهبود جدید برای UniMate
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: چه نیازی را حل می‌کند؟
+      description: توضیح دهید در دوران دانشجویی با چه چالشی روبه‌رو هستید.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: راه‌حل پیشنهادی
+      description: دوست دارید این قابلیت در UniMate چطور کار کند؟
+    validations:
+      required: true
+  - type: checkboxes
+    id: offline_confirm
+    attributes:
+      label: سازگاری با اصل آفلاین بودن
+      options:
+        - label: این قابلیت بدون نیاز به اینترنت و با حفظ حریم خصوصی کاربر قابل پیاده‌سازی است.

@@ -1,0 +1,32 @@
+name: 🎓 پیشنهاد چارت / سرفصل رشته دانشگاهی
+description: کمک به اضافه کردن چارت درسی دانشگاه و رشته شما به UniMate
+title: "[Catalog]: "
+labels: ["good first issue", "catalog"]
+body:
+  - type: input
+    id: university
+    attributes:
+      label: نام دانشگاه (اختیاری)
+      placeholder: "مثال: دانشگاه آزاد تهران شرق / شریف / تهران / امیرکبیر"
+  - type: input
+    id: major
+    attributes:
+      label: نام رشته و مقطع
+      placeholder: "مثال: مهندسی کامپیوتر — کارشناسی"
+    validations:
+      required: true
+  - type: textarea
+    id: courses
+    attributes:
+      label: لیست دروس مهم و پیش‌نیازها
+      description: دروس اصلی/تخصصی، تعداد واحد، دسته‌بندی (عمومی/پایه/اصلی/تخصصی) و پیش‌نیازها را به‌صورت ساده بنویسید.
+      placeholder: |
+        - ریاضی عمومی ۱ (۳ واحد، پایه)
+        - برنامه‌نویسی پیشرفته (۳ واحد، اصلی) — پیش‌نیاز: مبانی کامپیوتر
+        - ساختمان داده‌ها (۳ واحد، تخصصی) — پیش‌نیاز: برنامه‌نویسی پیشرفته
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: نکات اضافی (سقف واحد، قانون مشروطی خاص و...)

@@ -1,0 +1,55 @@
+name: 🐛 گزارش باگ (Bug Report)
+description: گزارش خطا یا رفتار غیرعادی در UniMate
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: شرح مشکل
+      description: کوتاه توضیح دهید چه اتفاقی افتاد و انتظار داشتید چه اتفاقی بیفتد.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: مراحل بازتولید مشکل
+      placeholder: |
+        1. وارد بخش ... شوید
+        2. روی دکمه ... بزنید
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: مدل گوشی و رابط کاربری
+      placeholder: "مثال: Samsung A54 (One UI 6.1) / Xiaomi Poco F5 (HyperOS) / Nothing Phone (2)"
+    validations:
+      required: true
+  - type: dropdown
+    id: android_version
+    attributes:
+      label: نسخه اندروید
+      options:
+        - Android 10 (API 29)
+        - Android 11 (API 30)
+        - Android 12 / 12L (API 31-32)
+        - Android 13 (API 33)
+        - Android 14 (API 34)
+        - Android 15 (API 35)
+        - Android 16 (API 36)
+        - Android 17 (API 37)
+        - سایر / نامشخص
+    validations:
+      required: true
+  - type: input
+    id: app_version
+    attributes:
+      label: نسخه UniMate
+      placeholder: "مثال: v1.0.0"
+  - type: textarea
+    id: logs
+    attributes:
+      label: گزارش کرش محلی یا اسکرین‌شات (اختیاری)
+      description: می‌توانید گزارش خطا را از بخش تنظیمات کپی کرده و اینجا بگذارید.
