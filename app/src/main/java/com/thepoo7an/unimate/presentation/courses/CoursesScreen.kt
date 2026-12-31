@@ -33,6 +33,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -82,6 +83,7 @@ import com.thepoo7an.unimate.presentation.theme.UniMateIcons
 fun CoursesScreen(
     shellState: AppShellUiState.Ready,
     modifier: Modifier = Modifier,
+    onOpenPhotoImport: () -> Unit = {},
     viewModel: CoursesViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -132,6 +134,21 @@ fun CoursesScreen(
                     Spacer(modifier = Modifier.size(8.dp))
                     Text(text = stringResource(R.string.courses_create_first_semester))
                 }
+
+                FilledTonalButton(
+                    onClick = onOpenPhotoImport,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("courses_empty_photo_import_button")
+                ) {
+                    Icon(
+                        imageVector = UniMateIcons.Outlined.PhotoLibrary,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.size(8.dp))
+                    Text(text = stringResource(R.string.courses_update_from_photo))
+                }
             }
         } else {
             val activeViewSemester = state.selectedSemester!!
@@ -159,22 +176,44 @@ fun CoursesScreen(
                 }
 
                 item(key = "major_catalog_entry") {
-                    OutlinedButton(
-                        onClick = { showMajorCatalogDialog = true },
+                    Column(
                         modifier = Modifier
                             .widthIn(max = 720.dp)
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .minimumInteractiveComponentSize()
-                            .testTag("courses_open_major_catalog_button")
+                            .padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = UniMateIcons.Outlined.LibraryAdd,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.size(8.dp))
-                        Text(text = stringResource(R.string.catalog_open_from_courses))
+                        FilledTonalButton(
+                            onClick = onOpenPhotoImport,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("courses_update_from_photo_button")
+                        ) {
+                            Icon(
+                                imageVector = UniMateIcons.Outlined.PhotoLibrary,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Text(text = stringResource(R.string.courses_update_from_photo))
+                        }
+
+                        OutlinedButton(
+                            onClick = { showMajorCatalogDialog = true },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("courses_open_major_catalog_button")
+                        ) {
+                            Icon(
+                                imageVector = UniMateIcons.Outlined.LibraryAdd,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Text(text = stringResource(R.string.catalog_open_from_courses))
+                        }
                     }
                 }
 

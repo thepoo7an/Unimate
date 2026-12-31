@@ -81,6 +81,7 @@ import com.thepoo7an.unimate.presentation.components.UniMateTopAppBar
 import com.thepoo7an.unimate.presentation.courses.CoursesScreen
 import com.thepoo7an.unimate.presentation.dashboard.DashboardScreen
 import com.thepoo7an.unimate.presentation.gpa.GpaScreen
+import com.thepoo7an.unimate.presentation.importer.PhotoImportScreen
 import com.thepoo7an.unimate.presentation.roadmap.DegreeRoadmapScreen
 import com.thepoo7an.unimate.presentation.search.GlobalSearchDialog
 import com.thepoo7an.unimate.presentation.search.destinationRoute
@@ -107,7 +108,8 @@ fun UniMateNavHost(
     val isSettingsRoute = currentDestination.isRoute(AppRoute.Settings())
     val isSecondaryRoute = isSettingsRoute ||
         currentDestination.isRoute(AppRoute.ScheduleBuilder) ||
-        currentDestination.isRoute(AppRoute.DegreeRoadmap)
+        currentDestination.isRoute(AppRoute.DegreeRoadmap) ||
+        currentDestination.isRoute(AppRoute.PhotoImport)
     var showSearch by rememberSaveable { mutableStateOf(false) }
 
     val hazeState = rememberHazeState()
@@ -143,6 +145,7 @@ fun UniMateNavHost(
             currentDestination.isRoute(AppRoute.CalendarTasks) -> stringResource(R.string.calendar_title)
             currentDestination.isRoute(AppRoute.ScheduleBuilder) -> stringResource(R.string.builder_title)
             currentDestination.isRoute(AppRoute.DegreeRoadmap) -> stringResource(R.string.roadmap_title)
+            currentDestination.isRoute(AppRoute.PhotoImport) -> stringResource(R.string.photo_import_title)
             currentDestination.isRoute(AppRoute.Settings()) -> stringResource(R.string.settings_title)
             else -> stringResource(R.string.dashboard_title)
         }
@@ -399,7 +402,8 @@ fun UniMateNavHost(
                                 onNavigate = { route ->
                                     if (route is AppRoute.Settings ||
                                         route == AppRoute.ScheduleBuilder ||
-                                        route == AppRoute.DegreeRoadmap
+                                        route == AppRoute.DegreeRoadmap ||
+                                        route == AppRoute.PhotoImport
                                     ) {
                                         navController.navigate(route) {
                                             launchSingleTop = true
@@ -418,11 +422,23 @@ fun UniMateNavHost(
                                     navController.navigate(AppRoute.ScheduleBuilder) {
                                         launchSingleTop = true
                                     }
+                                },
+                                onOpenPhotoImport = {
+                                    navController.navigate(AppRoute.PhotoImport) {
+                                        launchSingleTop = true
+                                    }
                                 }
                             )
                         }
                         composable<AppRoute.Courses> {
-                            CoursesScreen(shellState = shellState)
+                            CoursesScreen(
+                                shellState = shellState,
+                                onOpenPhotoImport = {
+                                    navController.navigate(AppRoute.PhotoImport) {
+                                        launchSingleTop = true
+                                    }
+                                }
+                            )
                         }
                         composable<AppRoute.Gpa> {
                             GpaScreen(
@@ -444,6 +460,16 @@ fun UniMateNavHost(
                             popExitTransition = secondaryExit
                         ) {
                             DegreeRoadmapScreen(shellState = shellState)
+                        }
+                        composable<AppRoute.PhotoImport>(
+                            enterTransition = secondaryEnter,
+                            popExitTransition = secondaryExit
+                        ) {
+                            PhotoImportScreen(
+                                shellState = shellState,
+                                onOpenTimetable = { navigateTopLevel(AppRoute.Timetable) },
+                                onOpenCalendar = { navigateTopLevel(AppRoute.CalendarTasks) }
+                            )
                         }
                         composable<AppRoute.Settings>(
                             enterTransition = secondaryEnter,
@@ -475,6 +501,7 @@ private fun NavDestination?.isRoute(route: AppRoute): Boolean {
         AppRoute.CalendarTasks -> hasRoute<AppRoute.CalendarTasks>()
         AppRoute.ScheduleBuilder -> hasRoute<AppRoute.ScheduleBuilder>()
         AppRoute.DegreeRoadmap -> hasRoute<AppRoute.DegreeRoadmap>()
+        AppRoute.PhotoImport -> hasRoute<AppRoute.PhotoImport>()
         is AppRoute.Settings -> hasRoute<AppRoute.Settings>()
     }
 }

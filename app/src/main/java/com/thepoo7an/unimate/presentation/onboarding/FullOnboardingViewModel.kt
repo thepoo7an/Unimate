@@ -1,22 +1,37 @@
 package com.thepoo7an.unimate.presentation.onboarding
 
+import android.net.Uri
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.thepoo7an.unimate.data.ai.ExtractedCourseDto
+import com.thepoo7an.unimate.data.ai.ExtractedExamDto
+import com.thepoo7an.unimate.data.ai.ExtractedSchedulePayload
+import com.thepoo7an.unimate.data.ai.ExtractedSessionDto
+import com.thepoo7an.unimate.data.ai.JalaliDateParser
+import com.thepoo7an.unimate.data.ai.SchedulePhotoParser
 import com.thepoo7an.unimate.data.catalog.MajorCatalogRepository
 import com.thepoo7an.unimate.data.preferences.DegreeLevel
 import com.thepoo7an.unimate.data.preferences.DegreeRoadmapStore
 import com.thepoo7an.unimate.data.preferences.StudentProfile
 import com.thepoo7an.unimate.domain.model.AppLanguage
+import com.thepoo7an.unimate.domain.model.AssessmentType
 import com.thepoo7an.unimate.domain.model.CourseStatus
+import com.thepoo7an.unimate.domain.model.CourseType
+import com.thepoo7an.unimate.domain.model.WeekType
 import com.thepoo7an.unimate.domain.planning.DegreeCategory
 import com.thepoo7an.unimate.domain.planning.MajorCatalogHelper
 import com.thepoo7an.unimate.domain.planning.OnboardingAnalysis
 import com.thepoo7an.unimate.domain.planning.OnboardingAnalyzer
 import com.thepoo7an.unimate.domain.planning.ResolvedMajorChart
+import com.thepoo7an.unimate.domain.repository.AssessmentRepository
+import com.thepoo7an.unimate.domain.repository.ClassSessionRepository
 import com.thepoo7an.unimate.domain.repository.CourseRepository
 import com.thepoo7an.unimate.domain.repository.SemesterRepository
 import com.thepoo7an.unimate.domain.search.GlobalSearch
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,6 +40,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+
+private const val TAG = "FullOnboardingVM"
 
 enum class OnboardingGateState {
     LOADING,
@@ -52,8 +69,20 @@ data class FullOnboardingUiState(
     val isFinalTerm: Boolean = false,
     val isAnalyzing: Boolean = false,
     val analysis: OnboardingAnalysis? = null,
-    val isSaving: Boolean = false
+    val isSaving: Boolean = false,
+    val scannedSemesterTitle: String? = null,
+    val scannedCourses: List<ExtractedCourseDto> = emptyList(),
+    val scannedSessions: List<ExtractedSessionDto> = emptyList(),
+    val scannedExams: List<ExtractedExamDto> = emptyList(),
+    val scannedTotalCourseCount: Int = 0,
+    val isScanningPhoto: Boolean = false,
+    val photoScanError: String? = null,
+    val photoScanEmpty: Boolean = false,
+    val photoScanTimeout: Boolean = false
 ) {
+    val hasScannedData: Boolean
+        get() = scannedTotalCourseCount > 0 || scannedSessions.isNotEmpty() || scannedExams.isNotEmpty()
+
     val selectedMajor: ResolvedMajorChart?
         get() = if (isCustomMajor) null else majors.firstOrNull { it.id == selectedMajorId }
 
@@ -66,10 +95,11 @@ data class FullOnboardingUiState(
     val currentTermUnits: Int
         get() {
             val major = selectedMajor
+            val extraUnits = scannedCourses.sumOf { it.units.coerceIn(1, 6) }
             return if (major != null) {
-                major.courses.filter { it.code in selectedCurrentCourseCodes }.sumOf { it.units }
+                major.courses.filter { it.code in selectedCurrentCourseCodes }.sumOf { it.units } + extraUnits
             } else {
-                manualCurrentUnits.coerceIn(0, 30)
+                if (extraUnits > 0) extraUnits.coerceIn(1, 30) else manualCurrentUnits.coerceIn(0, 30)
             }
         }
 
@@ -104,7 +134,10 @@ class FullOnboardingViewModel @Inject constructor(
     private val degreeRoadmapStore: DegreeRoadmapStore,
     private val majorCatalogRepository: MajorCatalogRepository,
     private val semesterRepository: SemesterRepository,
-    private val courseRepository: CourseRepository
+    private val courseRepository: CourseRepository,
+    private val sessionRepository: ClassSessionRepository,
+    private val assessmentRepository: AssessmentRepository,
+    private val schedulePhotoParser: SchedulePhotoParser
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(FullOnboardingUiState())
@@ -290,6 +323,157 @@ class FullOnboardingViewModel @Inject constructor(
         _uiState.update { it.copy(isFinalTerm = enabled) }
     }
 
+    fun scanRegistrationPhotos(uris: List<Uri>) {
+        if (uris.isEmpty() || _uiState.value.isScanningPhoto) return
+        val safeUris = uris.distinct().take(3)
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    isScanningPhoto = true,
+                    photoScanError = null,
+                    photoScanEmpty = false,
+                    photoScanTimeout = false
+                )
+            }
+            try {
+                val payload = schedulePhotoParser.parseImages(safeUris)
+                applyScannedRegistrationPayload(payload)
+            } catch (e: TimeoutCancellationException) {
+                Log.e(TAG, "Onboarding photo scan timed out", e)
+                _uiState.update {
+                    it.copy(
+                        isScanningPhoto = false,
+                        photoScanTimeout = true,
+                        photoScanEmpty = false,
+                        photoScanError = null
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Onboarding photo scan failed", e)
+                _uiState.update {
+                    it.copy(
+                        isScanningPhoto = false,
+                        photoScanTimeout = false,
+                        photoScanEmpty = false,
+                        photoScanError = e.localizedMessage ?: e.javaClass.simpleName
+                    )
+                }
+            }
+        }
+    }
+
+    private fun applyScannedRegistrationPayload(payload: ExtractedSchedulePayload) {
+        val cleanedCourses = payload.courses
+            .mapNotNull { dto ->
+                val cleanName = dto.name.trim()
+                if (cleanName.isBlank()) return@mapNotNull null
+                dto.copy(
+                    name = cleanName,
+                    code = dto.code.trim(),
+                    units = dto.units.coerceIn(1, 6),
+                    instructor = dto.instructor.trim()
+                )
+            }
+            .distinctBy { GlobalSearch.normalize(it.name) }
+
+        val sessions = payload.sessions.filter { it.courseName.isNotBlank() }
+        val exams = payload.exams.filter { it.courseName.isNotBlank() }
+
+        val knownKeys = cleanedCourses.map { GlobalSearch.normalize(it.name) }.toMutableSet()
+        val allExtractedCourses = buildList {
+            addAll(cleanedCourses)
+            (sessions.map { it.courseName } + exams.map { it.courseName }).forEach { rawName ->
+                val clean = rawName.trim()
+                val key = GlobalSearch.normalize(clean)
+                if (clean.isNotBlank() && knownKeys.add(key)) {
+                    add(ExtractedCourseDto(name = clean, units = 3))
+                }
+            }
+        }
+
+        if (allExtractedCourses.isEmpty() && sessions.isEmpty() && exams.isEmpty()) {
+            _uiState.update {
+                it.copy(
+                    isScanningPhoto = false,
+                    photoScanEmpty = true,
+                    photoScanTimeout = false,
+                    photoScanError = null
+                )
+            }
+            return
+        }
+
+        _uiState.update { state ->
+            val major = state.selectedMajor
+            val matchedCodes = mutableSetOf<String>()
+            val unmatchedCourses = mutableListOf<ExtractedCourseDto>()
+
+            if (major != null) {
+                for (dto in allExtractedCourses) {
+                    val norm = GlobalSearch.normalize(dto.name)
+                    val matched = major.courses.firstOrNull {
+                        GlobalSearch.normalize(it.nameFa) == norm ||
+                            GlobalSearch.normalize(it.nameEn) == norm ||
+                            (dto.code.isNotBlank() && it.code.equals(dto.code, ignoreCase = true))
+                    }
+                    if (matched != null) {
+                        matchedCodes.add(matched.code)
+                    } else {
+                        unmatchedCourses.add(dto)
+                    }
+                }
+            } else {
+                unmatchedCourses.addAll(allExtractedCourses)
+            }
+
+            val totalUnits = allExtractedCourses.sumOf { it.units.coerceIn(1, 6) }.coerceIn(1, 30)
+            val nextSelectedCodes = if (major != null && (matchedCodes.isNotEmpty() || unmatchedCourses.isNotEmpty())) {
+                matchedCodes
+            } else {
+                state.selectedCurrentCourseCodes
+            }
+
+            state.copy(
+                isScanningPhoto = false,
+                photoScanError = null,
+                photoScanEmpty = false,
+                photoScanTimeout = false,
+                scannedSemesterTitle = payload.semesterTitle?.trim()?.takeIf { it.isNotBlank() },
+                selectedCurrentCourseCodes = nextSelectedCodes,
+                markedPassedCourseCodes = state.markedPassedCourseCodes - nextSelectedCodes,
+                scannedCourses = unmatchedCourses,
+                scannedSessions = sessions,
+                scannedExams = exams,
+                scannedTotalCourseCount = allExtractedCourses.size,
+                manualCurrentUnits = if (major == null) totalUnits else state.manualCurrentUnits
+            )
+        }
+    }
+
+    fun clearScannedRegistration() {
+        _uiState.update { state ->
+            val major = state.selectedMajor
+            val defaultCurrent = major?.courses
+                ?.filter { it.recommendedTerm == state.selectedTerm }
+                ?.map { it.code }
+                ?.toSet()
+                ?: emptySet()
+            state.copy(
+                scannedSemesterTitle = null,
+                scannedCourses = emptyList(),
+                scannedSessions = emptyList(),
+                scannedExams = emptyList(),
+                scannedTotalCourseCount = 0,
+                photoScanError = null,
+                photoScanEmpty = false,
+                photoScanTimeout = false,
+                selectedCurrentCourseCodes = defaultCurrent
+            )
+        }
+    }
+
     fun runAnalysis(maxGrade: Double = 20.0) {
         val state = _uiState.value
         if (!state.canProceedFromStep1) return
@@ -358,7 +542,8 @@ class FullOnboardingViewModel @Inject constructor(
             // 4. Create active semester if none exists
             val semesters = semesterRepository.observeSemesters().first()
             val activeSemester = semesters.firstOrNull { it.isActive } ?: semesters.firstOrNull() ?: run {
-                val title = if (language == AppLanguage.ENGLISH) "Term $term" else "ترم $term"
+                val title = state.scannedSemesterTitle
+                    ?: if (language == AppLanguage.ENGLISH) "Term $term" else "ترم $term"
                 semesterRepository.createSemester(
                     title = title,
                     startDate = now,
@@ -367,12 +552,16 @@ class FullOnboardingViewModel @Inject constructor(
                 )
             }
 
-            // 5. Import selected current-term and marked passed catalog courses
-            if (major != null) {
-                val existingCourses = courseRepository.observeAllCourses().first()
-                val existingNames = MajorCatalogHelper.existingCourseNames(existingCourses).toMutableSet()
-                val categoryUpdates = mutableMapOf<String, DegreeCategory>()
+            // 5. Import selected current-term, marked passed catalog courses, and any AI-scanned registration items
+            val existingAllCourses = courseRepository.observeAllCourses().first()
+            val existingActiveCourses = existingAllCourses.filter { it.semesterId == activeSemester.id }
+            val existingNames = MajorCatalogHelper.existingCourseNames(existingAllCourses).toMutableSet()
+            val courseIdByKey = existingActiveCourses
+                .associate { GlobalSearch.normalize(it.name) to it.id }
+                .toMutableMap()
+            val categoryUpdates = mutableMapOf<String, DegreeCategory>()
 
+            if (major != null) {
                 val currentCourses = major.courses.filter {
                     it.code in state.selectedCurrentCourseCodes &&
                         !MajorCatalogHelper.isAlreadyAdded(it, existingNames)
@@ -390,8 +579,12 @@ class FullOnboardingViewModel @Inject constructor(
                         countInGpa = true
                     )
                     categoryUpdates[saved.id] = course.category
-                    existingNames.add(GlobalSearch.normalize(course.nameFa))
-                    existingNames.add(GlobalSearch.normalize(course.nameEn))
+                    val faKey = GlobalSearch.normalize(course.nameFa)
+                    val enKey = GlobalSearch.normalize(course.nameEn)
+                    existingNames.add(faKey)
+                    existingNames.add(enKey)
+                    courseIdByKey[faKey] = saved.id
+                    courseIdByKey[enKey] = saved.id
                 }
 
                 val priorCourses = major.courses.filter {
@@ -430,9 +623,133 @@ class FullOnboardingViewModel @Inject constructor(
                         existingNames.add(GlobalSearch.normalize(course.nameEn))
                     }
                 }
-                if (categoryUpdates.isNotEmpty()) {
-                    degreeRoadmapStore.setCourseCategories(categoryUpdates)
+            }
+
+            // Persist unmatched AI-scanned courses (or all scanned courses for custom major)
+            for (draft in state.scannedCourses) {
+                val key = GlobalSearch.normalize(draft.name)
+                if (key.isNotBlank() && !courseIdByKey.containsKey(key)) {
+                    val saved = courseRepository.upsertCourse(
+                        semesterId = activeSemester.id,
+                        code = draft.code,
+                        name = draft.name,
+                        units = draft.units.coerceIn(1, 6),
+                        type = if (draft.type.equals("PRACTICAL", ignoreCase = true)) {
+                            CourseType.PRACTICAL
+                        } else {
+                            CourseType.THEORY
+                        },
+                        instructor = draft.instructor,
+                        status = CourseStatus.IN_PROGRESS,
+                        finalGrade = null,
+                        countInGpa = true
+                    )
+                    courseIdByKey[key] = saved.id
+                    existingNames.add(key)
                 }
+            }
+
+            suspend fun resolveActiveCourseId(rawName: String): String {
+                val clean = rawName.trim()
+                val key = GlobalSearch.normalize(clean)
+                courseIdByKey[key]?.let { return it }
+                val matchedCatalog = major?.courses?.firstOrNull {
+                    GlobalSearch.normalize(it.nameFa) == key || GlobalSearch.normalize(it.nameEn) == key
+                }
+                if (matchedCatalog != null) {
+                    courseIdByKey[GlobalSearch.normalize(matchedCatalog.nameFa)]?.let { return it }
+                    courseIdByKey[GlobalSearch.normalize(matchedCatalog.nameEn)]?.let { return it }
+                }
+                val created = courseRepository.upsertCourse(
+                    semesterId = activeSemester.id,
+                    code = matchedCatalog?.code ?: "",
+                    name = clean,
+                    units = matchedCatalog?.units ?: 3,
+                    type = matchedCatalog?.type ?: CourseType.THEORY,
+                    instructor = "",
+                    status = CourseStatus.IN_PROGRESS,
+                    finalGrade = null,
+                    countInGpa = true
+                )
+                courseIdByKey[key] = created.id
+                if (matchedCatalog != null) {
+                    categoryUpdates[created.id] = matchedCatalog.category
+                }
+                return created.id
+            }
+
+            // Persist AI-scanned weekly sessions
+            for (session in state.scannedSessions) {
+                val cleanCourse = session.courseName.trim()
+                if (cleanCourse.isBlank()) continue
+                val startMin = (session.startHour.coerceIn(0, 23) * 60) + session.startMinute.coerceIn(0, 59)
+                val rawEnd = (session.endHour.coerceIn(0, 23) * 60) + session.endMinute.coerceIn(0, 59)
+                val endMin = if (rawEnd > startMin) rawEnd else (startMin + 90).coerceAtMost(23 * 60 + 59)
+                val courseId = resolveActiveCourseId(cleanCourse)
+                sessionRepository.upsertSession(
+                    courseId = courseId,
+                    dayOfWeek = session.dayOfWeek.coerceIn(0, 6),
+                    startTime = startMin,
+                    endTime = endMin,
+                    location = session.location.trim(),
+                    weekType = when (session.weekType.uppercase()) {
+                        "ODD" -> WeekType.ODD
+                        "EVEN" -> WeekType.EVEN
+                        else -> WeekType.EVERY
+                    }
+                )
+            }
+
+            // Persist AI-scanned exams with valid parsed dates
+            for (exam in state.scannedExams) {
+                val cleanCourse = exam.courseName.trim()
+                if (cleanCourse.isBlank()) continue
+                val parsedDate = JalaliDateParser.parseToEpochMillis(
+                    dateJalali = exam.dateJalali,
+                    dateGregorian = exam.dateGregorian
+                ) ?: continue
+                val courseId = resolveActiveCourseId(cleanCourse)
+                val assessmentType = when (exam.examType.uppercase()) {
+                    "MIDTERM" -> AssessmentType.MIDTERM
+                    "QUIZ" -> AssessmentType.QUIZ
+                    "PROJECT" -> AssessmentType.PROJECT
+                    "OTHER" -> AssessmentType.OTHER
+                    else -> AssessmentType.FINAL
+                }
+                val titlePrefix = if (language == AppLanguage.ENGLISH) {
+                    when (assessmentType) {
+                        AssessmentType.FINAL -> "Final Exam"
+                        AssessmentType.MIDTERM -> "Midterm Exam"
+                        AssessmentType.QUIZ -> "Quiz"
+                        AssessmentType.PROJECT -> "Project"
+                        AssessmentType.OTHER -> "Assessment"
+                    }
+                } else {
+                    when (assessmentType) {
+                        AssessmentType.FINAL -> "امتحان پایان‌ترم"
+                        AssessmentType.MIDTERM -> "امتحان میان‌ترم"
+                        AssessmentType.QUIZ -> "کوییز"
+                        AssessmentType.PROJECT -> "پروژه"
+                        AssessmentType.OTHER -> "ارزیابی"
+                    }
+                }
+                val startMin = (exam.startHour.coerceIn(0, 23) * 60) + exam.startMinute.coerceIn(0, 59)
+                assessmentRepository.upsertAssessment(
+                    courseId = courseId,
+                    type = assessmentType,
+                    title = "$titlePrefix $cleanCourse",
+                    date = parsedDate,
+                    startTime = startMin,
+                    location = exam.location.trim(),
+                    seatNumber = exam.seatNumber.trim(),
+                    score = null,
+                    maxScore = maxGrade,
+                    weight = if (assessmentType == AssessmentType.FINAL) 100.0 else 0.0
+                )
+            }
+
+            if (categoryUpdates.isNotEmpty()) {
+                degreeRoadmapStore.setCourseCategories(categoryUpdates)
             }
 
             // 6. Save analyzed snapshot & mark onboarding complete

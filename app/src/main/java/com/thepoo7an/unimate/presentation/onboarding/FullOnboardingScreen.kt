@@ -1,7 +1,12 @@
 package com.thepoo7an.unimate.presentation.onboarding
 
+import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -32,10 +37,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -106,6 +113,8 @@ fun FullOnboardingScreen(
     onFinalTermChanged: (Boolean) -> Unit,
     onRunAnalysis: (Double) -> Unit,
     onFinish: (AppLanguage, Double) -> Unit,
+    onScanRegistrationPhotos: (List<Uri>) -> Unit = {},
+    onClearScannedRegistration: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     BackHandler(enabled = state.step > 0 && !state.isSaving) {
@@ -208,6 +217,8 @@ fun FullOnboardingScreen(
                         onManualPassedUnitsChanged = onManualPassedUnitsChanged,
                         onPriorGpaChanged = onPriorGpaChanged,
                         onFinalTermChanged = onFinalTermChanged,
+                        onScanRegistrationPhotos = onScanRegistrationPhotos,
+                        onClearScannedRegistration = onClearScannedRegistration,
                         onBack = onBackToStep0,
                         onAnalyze = { onRunAnalysis(maxGrade) }
                     )
@@ -423,11 +434,20 @@ private fun StepTermAndUnits(
     onManualPassedUnitsChanged: (String) -> Unit,
     onPriorGpaChanged: (String) -> Unit,
     onFinalTermChanged: (Boolean) -> Unit,
+    onScanRegistrationPhotos: (List<Uri>) -> Unit,
+    onClearScannedRegistration: () -> Unit,
     onBack: () -> Unit,
     onAnalyze: () -> Unit
 ) {
     val major = state.selectedMajor
     var showAllCatalogTerms by remember(major?.id, state.selectedTerm) { mutableStateOf(false) }
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 3)
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            onScanRegistrationPhotos(uris)
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -436,6 +456,191 @@ private fun StepTermAndUnits(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            ObsidianGlassCard(
+                accentBorder = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .animateContentSize()
+                    .testTag("full_onboard_photo_scan_card")
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        TintedIconBadge(
+                            icon = UniMateIcons.Outlined.PhotoLibrary,
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            badgeSize = 40,
+                            iconSize = 20
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.onboard_scan_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = stringResource(R.string.onboard_scan_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    if (state.isScanningPhoto) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                strokeWidth = 2.5.dp,
+                                color = MaterialTheme.colorScheme.tertiary
+                            )
+                            Text(
+                                text = stringResource(R.string.onboard_scan_loading),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    } else {
+                        FilledTonalButton(
+                            onClick = {
+                                photoPickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("full_onboard_scan_button")
+                        ) {
+                            Icon(
+                                imageVector = UniMateIcons.Outlined.UploadFile,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.size(8.dp))
+                            Text(
+                                text = stringResource(
+                                    if (state.hasScannedData) R.string.onboard_scan_replace_cta
+                                    else R.string.onboard_scan_cta
+                                )
+                            )
+                        }
+                    }
+
+                    if (state.photoScanTimeout || state.photoScanEmpty || state.photoScanError != null) {
+                        val errText = when {
+                            state.photoScanTimeout -> stringResource(R.string.photo_import_error_timeout)
+                            state.photoScanEmpty -> stringResource(R.string.photo_import_error_empty)
+                            else -> stringResource(
+                                R.string.photo_import_error_generic,
+                                state.photoScanError.orEmpty()
+                            )
+                        }
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
+                        ) {
+                            Text(
+                                text = errText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+
+                    if (state.hasScannedData) {
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.4f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("full_onboard_scanned_summary")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.CheckCircle,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.tertiary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            R.string.onboard_scan_success_summary,
+                                            PersianDigits.formatNumber(state.scannedTotalCourseCount, language),
+                                            PersianDigits.formatNumber(state.scannedSessions.size, language),
+                                            PersianDigits.formatNumber(state.scannedExams.size, language)
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(
+                                        onClick = onClearScannedRegistration,
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("full_onboard_scan_clear")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Close,
+                                            contentDescription = stringResource(R.string.onboard_scan_clear_cd),
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                                if (state.scannedCourses.isNotEmpty()) {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        state.scannedCourses.take(6).forEach { dto ->
+                                            Surface(
+                                                shape = MaterialTheme.shapes.small,
+                                                color = MaterialTheme.colorScheme.surface
+                                            ) {
+                                                Text(
+                                                    text = "${PersianDigits.format(dto.name, language)} (${PersianDigits.formatNumber(dto.units, language)})",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                        }
+                                        if (state.scannedCourses.size > 6) {
+                                            Text(
+                                                text = "+${PersianDigits.formatNumber(state.scannedCourses.size - 6, language)}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             ObsidianGlassCard(
                 accentBorder = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.fillMaxWidth()
