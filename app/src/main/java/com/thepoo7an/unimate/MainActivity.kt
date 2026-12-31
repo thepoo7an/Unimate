@@ -25,8 +25,6 @@ import com.thepoo7an.unimate.presentation.navigation.UniMateNavHost
 import com.thepoo7an.unimate.presentation.onboarding.FullOnboardingScreen
 import com.thepoo7an.unimate.presentation.onboarding.FullOnboardingViewModel
 import com.thepoo7an.unimate.presentation.onboarding.OnboardingGateState
-import com.thepoo7an.unimate.presentation.permissions.PermissionPromptScreen
-import com.thepoo7an.unimate.presentation.permissions.PermissionPromptViewModel
 import com.thepoo7an.unimate.presentation.theme.UniMateTheme
 import dagger.hilt.android.AndroidEntryPoint
 import java.util.Locale
@@ -36,7 +34,6 @@ class MainActivity : ComponentActivity() {
 
     private val appShellViewModel: AppShellViewModel by viewModels()
     private val onboardingViewModel: FullOnboardingViewModel by viewModels()
-    private val permissionPromptViewModel: PermissionPromptViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
@@ -44,7 +41,6 @@ class MainActivity : ComponentActivity() {
         configureAppCheck(this, intent)
         splashScreen.setKeepOnScreenCondition {
             !appShellViewModel.isReady.value ||
-                permissionPromptViewModel.needsPrompt.value == null ||
                 onboardingViewModel.uiState.value.gateState == OnboardingGateState.LOADING
         }
         splashScreen.setOnExitAnimationListener { splashViewProvider ->
@@ -58,7 +54,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             val shellState by appShellViewModel.uiState.collectAsStateWithLifecycle()
             val onboardingState by onboardingViewModel.uiState.collectAsStateWithLifecycle()
-            val needsPermissionPrompt by permissionPromptViewModel.needsPrompt.collectAsStateWithLifecycle()
             val baseContext = LocalContext.current
             val baseConfiguration = LocalConfiguration.current
             val (localizedConfig, localizedContext) = remember(
@@ -80,11 +75,7 @@ class MainActivity : ComponentActivity() {
                 LocalLayoutDirection provides layoutDirection
             ) {
                 UniMateTheme(themeMode = shellState.themeMode) {
-                    if (needsPermissionPrompt == true) {
-                        PermissionPromptScreen(onContinue = permissionPromptViewModel::onContinue)
-                    } else if (needsPermissionPrompt == null) {
-                        // Loading: the splash screen stays on top.
-                    } else if (onboardingState.gateState == OnboardingGateState.REQUIRED) {
+                    if (onboardingState.gateState == OnboardingGateState.REQUIRED) {
                         FullOnboardingScreen(
                             state = onboardingState,
                             language = shellState.language,
