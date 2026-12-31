@@ -862,4 +862,23 @@
     <string name="onboard_scan_loading">Scanning courses, sessions, and exams...</string>
     <string name="onboard_scan_success_summary">Detected %1$s course(s), %2$s session(s), and %3$s exam(s) — they will be saved when you enter the app.</string>
     <string name="onboard_scan_clear_cd">Clear scanned result</string>
+    <string name="perm_title">App permissions</string>
+    <string name="perm_intro">Review these before you start. Each permission and what it is used for is listed below. You will be asked for the ones that need your approval.</string>
+    <string name="perm_notifications_title">Notifications</string>
+    <string name="perm_notifications_desc">Shows reminders for classes, exams, tasks, and the focus timer. Without it, reminders are not shown.</string>
+    <string name="perm_dnd_title">Automatic silence mode</string>
+    <string name="perm_dnd_desc">Optional. Turns on silence mode when a class starts. Granted in system settings, not in a separate dialog.</string>
+    <string name="perm_internet_title">Internet</string>
+    <string name="perm_internet_desc">Only for the optional AI photo scan of timetables and exam cards. If you do not use it, the app sends nothing to the internet.</string>
+    <string name="perm_boot_title">Run after reboot</string>
+    <string name="perm_boot_desc">After the phone restarts, reminders are scheduled again.</string>
+    <string name="perm_status_granted">Granted</string>
+    <string name="perm_status_not_granted">Not granted</string>
+    <string name="perm_status_optional">Optional</string>
+    <string name="perm_status_automatic">Automatic</string>
+    <string name="perm_action_allow">Allow</string>
+    <string name="perm_action_app_settings">App settings</string>
+    <string name="perm_action_open_settings">Open settings</string>
+    <string name="perm_footer">You can continue without granting anything. The matching feature then will not work. You can change permissions later in Android settings.</string>
+    <string name="perm_continue">Continue</string>
 </resources>

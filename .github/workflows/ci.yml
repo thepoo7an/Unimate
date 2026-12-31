@@ -27,6 +27,16 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Write google-services.json from secret (optional)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          else
+            echo "GOOGLE_SERVICES_JSON secret not set: Firebase (AI photo scan) is disabled in this build."
+          fi
+
       - name: Generate debug keystore
         run: |
           if [ ! -f debug.keystore ]; then
@@ -35,6 +45,19 @@ jobs:
 
       - name: Run unit tests and assemble Debug APK
         run: ./gradlew test assembleDebug --stacktrace
+
+      - name: Check APK permissions against allowlist
+        run: |
+          AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)
+          "$AAPT2" dump permissions app/build/outputs/apk/debug/app-debug.apk \
+            | grep -E "uses-permission[^:]*: name=" \
+            | sed -E "s/.*name='([^']+)'.*/\1/" | sort -u > actual-permissions.txt
+          grep -v '^#' .github/permissions-allowlist.txt | grep -v '^$' | sort -u > expected-permissions.txt
+          echo "Declared permissions:"; cat actual-permissions.txt
+          if ! diff expected-permissions.txt actual-permissions.txt; then
+            echo "::error::APK declares permissions that are not in .github/permissions-allowlist.txt"
+            exit 1
+          fi
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
@@ -62,6 +85,16 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+
+      - name: Write google-services.json from secret (optional)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          else
+            echo "GOOGLE_SERVICES_JSON secret not set: Firebase (AI photo scan) is disabled in this build."
+          fi
 
       - name: Generate throwaway release keystore (CI only, not a real signing key)
         run: |
