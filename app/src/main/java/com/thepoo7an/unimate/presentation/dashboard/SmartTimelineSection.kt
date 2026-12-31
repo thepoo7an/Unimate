@@ -15,9 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Timeline
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -46,6 +43,7 @@ import com.thepoo7an.unimate.presentation.util.JalaliDateFormatter
 import com.thepoo7an.unimate.presentation.util.PersianDigits
 import java.time.Instant
 import java.time.ZoneId
+import com.thepoo7an.unimate.presentation.theme.UniMateIcons
 
 @Composable
 fun ExamClusterAlertBanner(
@@ -71,7 +69,7 @@ fun ExamClusterAlertBanner(
             verticalAlignment = Alignment.CenterVertically
         ) {
             TintedIconBadge(
-                icon = Icons.Outlined.WarningAmber,
+                icon = UniMateIcons.Outlined.WarningAmber,
                 tint = MaterialTheme.colorScheme.error,
                 containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.16f)
             )
@@ -129,7 +127,7 @@ fun SmartTimelineCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     TintedIconBadge(
-                        icon = Icons.Outlined.Timeline,
+                        icon = UniMateIcons.Outlined.Timeline,
                         tint = MaterialTheme.colorScheme.secondary
                     )
                     Text(

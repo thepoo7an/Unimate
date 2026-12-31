@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.thepoo7an.unimate.data.preferences.FocusSessionStore
 import com.thepoo7an.unimate.domain.model.Course
 import com.thepoo7an.unimate.domain.model.CourseStatus
+import com.thepoo7an.unimate.domain.planning.FocusSession
 import com.thepoo7an.unimate.domain.planning.FocusSummary
 import com.thepoo7an.unimate.domain.planning.FocusSummaryBuilder
 import com.thepoo7an.unimate.domain.repository.CourseRepository
@@ -20,6 +21,7 @@ import javax.inject.Inject
 data class FocusUiState(
     val timer: FocusTimerState = FocusTimerState(),
     val courses: List<Course> = emptyList(),
+    val sessions: List<FocusSession> = emptyList(),
     val summary: FocusSummary = FocusSummary.EMPTY
 )
 
@@ -52,6 +54,7 @@ class FocusTimerViewModel @Inject constructor(
         FocusUiState(
             timer = timer,
             courses = courses,
+            sessions = sessions,
             summary = FocusSummaryBuilder.summarize(sessions, System.currentTimeMillis(), zone)
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FocusUiState())

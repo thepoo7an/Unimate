@@ -27,20 +27,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Assignment
-import androidx.compose.material.icons.automirrored.outlined.EventNote
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material.icons.outlined.BatteryAlert
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.EventSeat
 import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -83,6 +74,7 @@ import com.thepoo7an.unimate.domain.model.Assessment
 import com.thepoo7an.unimate.domain.model.AssessmentType
 import com.thepoo7an.unimate.domain.model.StudyNote
 import com.thepoo7an.unimate.domain.model.StudyTask
+import com.thepoo7an.unimate.presentation.components.LocalScaffoldContentPadding
 import com.thepoo7an.unimate.presentation.components.UniMateEmptyStateCard
 import com.thepoo7an.unimate.presentation.navigation.AppShellUiState
 import com.thepoo7an.unimate.presentation.theme.CourseAccentColors
@@ -91,6 +83,7 @@ import com.thepoo7an.unimate.presentation.focus.FocusTimerSection
 import com.thepoo7an.unimate.presentation.util.PersianDigits
 import java.time.Instant
 import java.time.ZoneId
+import com.thepoo7an.unimate.presentation.theme.UniMateIcons
 
 @Composable
 fun CalendarTasksScreen(
@@ -111,10 +104,14 @@ fun CalendarTasksScreen(
 
     val openAttachmentError = stringResource(R.string.note_open_file_error)
 
+    val scaffoldPadding = LocalScaffoldContentPadding.current
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(top = 12.dp, bottom = 92.dp),
+            contentPadding = PaddingValues(
+                top = scaffoldPadding.calculateTopPadding() + 12.dp,
+                bottom = scaffoldPadding.calculateBottomPadding() + 92.dp
+            ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -134,7 +131,7 @@ fun CalendarTasksScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.CalendarMonth,
+                            imageVector = UniMateIcons.Outlined.CalendarMonth,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimaryContainer
                         )
@@ -216,7 +213,7 @@ fun CalendarTasksScreen(
                     if (state.exams.isEmpty()) {
                         item {
                             UniMateEmptyStateCard(
-                                icon = Icons.AutoMirrored.Outlined.EventNote,
+                                icon = UniMateIcons.AutoMirrored.Outlined.EventNote,
                                 title = stringResource(R.string.calendar_empty_exams_title),
                                 description = stringResource(R.string.calendar_empty_exams_desc),
                                 modifier = Modifier
@@ -327,7 +324,7 @@ fun CalendarTasksScreen(
                     if (state.tasks.isEmpty()) {
                         item {
                             UniMateEmptyStateCard(
-                                icon = Icons.AutoMirrored.Outlined.Assignment,
+                                icon = UniMateIcons.AutoMirrored.Outlined.Assignment,
                                 title = stringResource(R.string.calendar_empty_tasks_title),
                                 description = stringResource(R.string.calendar_empty_tasks_desc),
                                 modifier = Modifier
@@ -393,7 +390,7 @@ fun CalendarTasksScreen(
                         item {
                             val isSearchEmpty = state.noteSearchQuery.isNotBlank() && state.totalNoteCount > 0
                             UniMateEmptyStateCard(
-                                icon = if (isSearchEmpty) Icons.Outlined.Search else Icons.Outlined.Description,
+                                icon = if (isSearchEmpty) Icons.Outlined.Search else UniMateIcons.Outlined.Description,
                                 title = stringResource(
                                     if (isSearchEmpty) R.string.notes_search_empty else R.string.calendar_empty_notes_title
                                 ),
@@ -448,7 +445,10 @@ fun CalendarTasksScreen(
                 text = { Text(stringResource(R.string.calendar_add_exam)) },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(16.dp)
+                    .padding(
+                        end = 16.dp,
+                        bottom = scaffoldPadding.calculateBottomPadding() + 16.dp
+                    )
                     .minimumInteractiveComponentSize()
                     .testTag("calendar_add_exam_fab")
             )
@@ -464,7 +464,10 @@ fun CalendarTasksScreen(
                 text = { Text(stringResource(R.string.calendar_add_task)) },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(16.dp)
+                    .padding(
+                        end = 16.dp,
+                        bottom = scaffoldPadding.calculateBottomPadding() + 16.dp
+                    )
                     .minimumInteractiveComponentSize()
                     .testTag("calendar_add_task_fab")
             )
@@ -480,7 +483,10 @@ fun CalendarTasksScreen(
                 text = { Text(stringResource(R.string.calendar_add_note)) },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(16.dp)
+                    .padding(
+                        end = 16.dp,
+                        bottom = scaffoldPadding.calculateBottomPadding() + 16.dp
+                    )
                     .minimumInteractiveComponentSize()
                     .testTag("calendar_add_note_fab")
             )
@@ -759,7 +765,7 @@ private fun ExamCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Schedule,
+                            imageVector = UniMateIcons.Outlined.Schedule,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -837,7 +843,7 @@ private fun ExamCard(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.EventSeat,
+                                imageVector = UniMateIcons.Outlined.EventSeat,
                                 contentDescription = null,
                                 modifier = Modifier.size(14.dp),
                                 tint = MaterialTheme.colorScheme.onTertiaryContainer
@@ -992,7 +998,7 @@ private fun StudyNoteCard(
                         .testTag("note_open_file_${note.id}")
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.AttachFile,
+                        imageVector = UniMateIcons.Outlined.AttachFile,
                         contentDescription = stringResource(R.string.cd_open_attachment),
                         modifier = Modifier.size(16.dp)
                     )
@@ -1027,7 +1033,7 @@ private fun OemBatteryOptimizationHintCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.BatteryAlert,
+                    imageVector = UniMateIcons.Outlined.BatteryAlert,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary
                 )
@@ -1222,7 +1228,7 @@ private fun TaskCard(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.Schedule,
+                                imageVector = UniMateIcons.Outlined.Schedule,
                                 contentDescription = null,
                                 modifier = Modifier.size(14.dp)
                             )
@@ -1262,7 +1268,7 @@ private fun TaskCard(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.NotificationsActive,
+                                imageVector = UniMateIcons.Outlined.NotificationsActive,
                                 contentDescription = null,
                                 modifier = Modifier.size(14.dp),
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer

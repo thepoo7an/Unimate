@@ -20,9 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -41,6 +38,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,7 +54,10 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.thepoo7an.unimate.R
 import com.thepoo7an.unimate.domain.model.AppLanguage
+import com.thepoo7an.unimate.presentation.timetable.AcademicDay
+import com.thepoo7an.unimate.presentation.util.JalaliDateFormatter
 import com.thepoo7an.unimate.presentation.util.PersianDigits
+import com.thepoo7an.unimate.presentation.theme.UniMateIcons
 
 /**
  * Offline QR Code & Share Code dialog for exporting or importing a semester timetable and exams.
@@ -71,6 +72,7 @@ fun ScheduleShareDialog(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var tab by remember { mutableIntStateOf(0) }
+    var showCommonFreeTime by remember { mutableStateOf(true) }
 
     val qrImagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -82,7 +84,7 @@ fun ScheduleShareDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Outlined.QrCode2, contentDescription = null) },
+        icon = { Icon(UniMateIcons.Outlined.QrCode2, contentDescription = null) },
         title = { Text(stringResource(R.string.qr_share_title)) },
         text = {
             Column(
@@ -164,7 +166,7 @@ fun ScheduleShareDialog(
                                 },
                                 modifier = Modifier.weight(1f).minimumInteractiveComponentSize()
                             ) {
-                                Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(UniMateIcons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Text(
                                     text = stringResource(R.string.qr_copy_code),
                                     modifier = Modifier.padding(start = 6.dp)
@@ -197,7 +199,7 @@ fun ScheduleShareDialog(
                         },
                         modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize()
                     ) {
-                        Icon(Icons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(UniMateIcons.Outlined.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
                         Text(
                             text = stringResource(R.string.qr_pick_image),
                             modifier = Modifier.padding(start = 6.dp)
@@ -262,6 +264,61 @@ fun ScheduleShareDialog(
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.SemiBold
                                 )
+
+                                OutlinedButton(
+                                    onClick = { showCommonFreeTime = !showCommonFreeTime },
+                                    modifier = Modifier.fillMaxWidth().minimumInteractiveComponentSize()
+                                ) {
+                                    Text(
+                                        stringResource(
+                                            if (showCommonFreeTime) R.string.qr_free_time_toggle_hide
+                                            else R.string.qr_free_time_toggle_show
+                                        )
+                                    )
+                                }
+
+                                if (showCommonFreeTime) {
+                                    Surface(
+                                        shape = MaterialTheme.shapes.small,
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.qr_free_time_title),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.tertiary
+                                            )
+                                            if (state.sharedFreeSlots.isEmpty()) {
+                                                Text(
+                                                    text = stringResource(R.string.qr_free_time_empty),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            } else {
+                                                val grouped = state.sharedFreeSlots.groupBy { it.dayOfWeek }
+                                                grouped.entries.sortedBy { it.key }.forEach { (dayIdx, windows) ->
+                                                    val dayLabel = stringResource(AcademicDay.fromIndex(dayIdx).shortLabelRes)
+                                                    val slotsText = windows.joinToString(" • ") { w ->
+                                                        val s = JalaliDateFormatter.formatTimeOfDay(w.startMinutes, language)
+                                                        val e = JalaliDateFormatter.formatTimeOfDay(w.endMinutes, language)
+                                                        "$s–$e"
+                                                    }
+                                                    Text(
+                                                        text = "$dayLabel: $slotsText",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
                                 Button(
                                     onClick = viewModel::confirmImport,
                                     enabled = state.hasActiveSemester,

@@ -18,10 +18,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
@@ -54,10 +52,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.thepoo7an.unimate.R
 import com.thepoo7an.unimate.domain.planning.DegreeCategory
 import com.thepoo7an.unimate.domain.planning.DegreeRoadmapTargets
+import com.thepoo7an.unimate.presentation.catalog.MajorCatalogDialog
 import com.thepoo7an.unimate.presentation.components.CircularProgressRing
+import com.thepoo7an.unimate.presentation.components.LocalScaffoldContentPadding
+import com.thepoo7an.unimate.presentation.components.ObsidianGlassCard
 import com.thepoo7an.unimate.presentation.components.TintedIconBadge
 import com.thepoo7an.unimate.presentation.navigation.AppShellUiState
+import com.thepoo7an.unimate.presentation.planner.NextTermPlannerDialog
 import com.thepoo7an.unimate.presentation.util.PersianDigits
+import com.thepoo7an.unimate.presentation.theme.UniMateIcons
 
 @Composable
 fun DegreeRoadmapScreen(
@@ -68,15 +71,24 @@ fun DegreeRoadmapScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var showEditTargetsDialog by remember { mutableStateOf(false) }
     var showAddPrereqDialog by remember { mutableStateOf(false) }
+    var showMajorCatalogDialog by remember { mutableStateOf(false) }
+    var showNextTermDialog by remember { mutableStateOf(false) }
+    var showCurriculumMapDialog by remember { mutableStateOf(false) }
 
     val summary = state.summary
     val percent = (summary.completionFraction * 100f).toInt().coerceIn(0, 100)
 
+    val scaffoldPadding = LocalScaffoldContentPadding.current
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .testTag("degree_roadmap_screen"),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = scaffoldPadding.calculateTopPadding() + 14.dp,
+            bottom = scaffoldPadding.calculateBottomPadding() + 14.dp
+        ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -105,7 +117,7 @@ fun DegreeRoadmapScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             TintedIconBadge(
-                                icon = Icons.Outlined.School,
+                                icon = UniMateIcons.Outlined.School,
                                 tint = MaterialTheme.colorScheme.tertiary
                             )
                             Text(
@@ -133,19 +145,121 @@ fun DegreeRoadmapScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        OutlinedButton(
-                            onClick = { showEditTargetsDialog = true },
-                            modifier = Modifier.minimumInteractiveComponentSize()
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Edit,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp)
-                            )
+                        if (state.currentTerm != null || state.priorCumulativeGpa != null) {
+                            val parts = buildList {
+                                state.currentTerm?.let { t ->
+                                    add(
+                                        stringResource(
+                                            R.string.catalog_term_chip,
+                                            PersianDigits.formatNumber(t, shellState.language)
+                                        )
+                                    )
+                                }
+                                state.priorCumulativeGpa?.let { g ->
+                                    add(
+                                        stringResource(
+                                            R.string.roadmap_prior_gpa_badge,
+                                            PersianDigits.formatDecimal(g, 2, shellState.language)
+                                        )
+                                    )
+                                }
+                            }
                             Text(
-                                text = stringResource(R.string.roadmap_edit_targets),
-                                modifier = Modifier.padding(start = 6.dp)
+                                text = parts.joinToString(" • "),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.tertiary
                             )
+                        }
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.horizontalScroll(rememberScrollState())
+                        ) {
+                            Button(
+                                onClick = { showMajorCatalogDialog = true },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("roadmap_open_major_catalog_button")
+                            ) {
+                                Icon(
+                                    imageVector = UniMateIcons.Outlined.LibraryAdd,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.catalog_open_button_short),
+                                    modifier = Modifier.padding(start = 6.dp)
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = { showNextTermDialog = true },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("roadmap_open_next_term_planner_button")
+                            ) {
+                                Icon(
+                                    imageVector = UniMateIcons.AutoMirrored.Outlined.PlaylistAddCheck,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.planner_short_label),
+                                    modifier = Modifier.padding(start = 6.dp)
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    if (state.selectedMajor != null) showCurriculumMapDialog = true
+                                    else showMajorCatalogDialog = true
+                                },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("roadmap_open_tree_map_button")
+                            ) {
+                                Icon(
+                                    imageVector = UniMateIcons.Outlined.Timeline,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.tree_map_short_label),
+                                    modifier = Modifier.padding(start = 6.dp)
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    if (state.selectedMajor != null) showCurriculumMapDialog = true
+                                    else showMajorCatalogDialog = true
+                                },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("roadmap_open_tree_map_button")
+                            ) {
+                                Icon(
+                                    imageVector = UniMateIcons.Outlined.Timeline,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.tree_map_short_label),
+                                    modifier = Modifier.padding(start = 6.dp)
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = { showEditTargetsDialog = true },
+                                modifier = Modifier.minimumInteractiveComponentSize()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Edit,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.roadmap_edit_targets),
+                                    modifier = Modifier.padding(start = 6.dp)
+                                )
+                            }
                         }
                     }
 
@@ -215,6 +329,83 @@ fun DegreeRoadmapScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+        }
+
+        // Overdue courses from earlier terms
+        if (state.overdueCourses.isNotEmpty()) {
+            item(key = "overdue_header") {
+                Row(
+                    modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = UniMateIcons.Outlined.WarningAmber,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.roadmap_overdue_title,
+                            PersianDigits.formatNumber(state.overdueCourses.size, shellState.language)
+                        ),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+            items(state.overdueCourses, key = { "overdue_${it.code}" }) { course ->
+                ObsidianGlassCard(
+                    shape = MaterialTheme.shapes.medium,
+                    accentBorder = MaterialTheme.colorScheme.error,
+                    modifier = Modifier
+                        .widthIn(max = 720.dp)
+                        .fillMaxWidth()
+                        .testTag("roadmap_overdue_${course.code}")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = course.displayName(shellState.language),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.roadmap_overdue_meta,
+                                    PersianDigits.formatNumber(course.recommendedTerm, shellState.language),
+                                    PersianDigits.formatNumber(course.units, shellState.language)
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = MaterialTheme.colorScheme.errorContainer
+                        ) {
+                            Text(
+                                text = stringResource(R.string.roadmap_overdue_badge),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -298,7 +489,7 @@ fun DegreeRoadmapScreen(
                         }
                         IconButton(onClick = { viewModel.removePrerequisite(item.rule.id) }) {
                             Icon(
-                                imageVector = Icons.Outlined.DeleteOutline,
+                                imageVector = UniMateIcons.Outlined.DeleteOutline,
                                 contentDescription = stringResource(R.string.action_delete),
                                 modifier = Modifier.size(18.dp)
                             )
@@ -390,6 +581,33 @@ fun DegreeRoadmapScreen(
                 viewModel.addPrerequisite(course, req)
                 showAddPrereqDialog = false
             }
+        )
+    }
+
+    if (showMajorCatalogDialog) {
+        MajorCatalogDialog(
+            language = shellState.language,
+            passingGrade = shellState.gradingRules.passingGrade,
+            maxGrade = shellState.gradingRules.maxGrade,
+            onDismiss = { showMajorCatalogDialog = false }
+        )
+    }
+
+    val majorForMap = state.selectedMajor
+    if (showCurriculumMapDialog && majorForMap != null) {
+        CurriculumMapDialog(
+            major = majorForMap,
+            courses = state.courses,
+            language = shellState.language,
+            onDismiss = { showCurriculumMapDialog = false }
+        )
+    }
+
+    if (showNextTermDialog) {
+        NextTermPlannerDialog(
+            language = shellState.language,
+            onDismiss = { showNextTermDialog = false },
+            onOpenMajorCatalog = { showMajorCatalogDialog = true }
         )
     }
 }

@@ -12,6 +12,8 @@ import com.thepoo7an.unimate.domain.repository.SettingsRepository
 import com.thepoo7an.unimate.domain.usecase.CalculateGpaUseCase
 import com.thepoo7an.unimate.domain.usecase.GpaCalculationSummary
 import com.thepoo7an.unimate.domain.usecase.TargetGpaResult
+import com.thepoo7an.unimate.domain.planning.AcademicStanding
+import com.thepoo7an.unimate.domain.planning.NextTermPlannerCalculator
 import com.thepoo7an.unimate.domain.usecase.TargetGpaStatus
 import com.thepoo7an.unimate.presentation.components.GpaTrendPoint
 import com.thepoo7an.unimate.presentation.util.PersianDigits
@@ -43,6 +45,11 @@ sealed interface GpaUiState {
         val predictedCumulative: GpaCalculationSummary = GpaCalculationSummary(null, 0, 0, false),
         val semesterTrendPoints: List<GpaTrendPoint> = emptyList(),
         val hasActiveSimulation: Boolean = false,
+        val simulatedDroppedIds: Set<String> = emptySet(),
+        val creditCeilingBefore: Int = 20,
+        val creditCeilingAfter: Int = 20,
+        val standingBefore: AcademicStanding = AcademicStanding.REGULAR,
+        val standingAfter: AcademicStanding = AcademicStanding.REGULAR,
         val targetGpaInput: String = "",
         val targetGpaResult: TargetGpaResult? = null,
         val gradingRules: GradingRules = GradingRules()
@@ -59,6 +66,7 @@ class GpaViewModel @Inject constructor(
 
     private val selectedSemesterId = MutableStateFlow<String?>(null)
     private val hypotheticalGrades = MutableStateFlow<Map<String, Double>>(emptyMap())
+    private val simulatedDroppedIds = MutableStateFlow<Set<String>>(emptySet())
     private val targetGpaInput = MutableStateFlow("")
 
     private val baseDataFlow = combine(
@@ -73,8 +81,9 @@ class GpaViewModel @Inject constructor(
         baseDataFlow,
         selectedSemesterId,
         hypotheticalGrades,
+        simulatedDroppedIds,
         targetGpaInput
-    ) { (semesters, allCourses, prefs), requestedSemesterId, simGrades, rawTargetInput ->
+    ) { (semesters, allCourses, prefs), requestedSemesterId, simGrades, droppedIds, rawTargetInput ->
         val selectedSemester = semesters.firstOrNull { it.id == requestedSemesterId }
             ?: semesters.firstOrNull { it.isActive }
             ?: semesters.firstOrNull()
@@ -89,12 +98,46 @@ class GpaViewModel @Inject constructor(
             grade.coerceIn(0.0, prefs.gradingRules.maxGrade)
         }
 
-        val overview = calculateGpa.calculateFullOverview(
+        val officialOverview = calculateGpa.calculateFullOverview(
             semesters = semesters,
             allCourses = allCourses,
             selectedSemesterId = selectedSemester?.id,
             gradingRules = prefs.gradingRules,
             hypotheticalGradesByCourseId = clampedSimGrades
+        )
+
+        val effectiveCoursesAfterDrop = if (droppedIds.isEmpty()) {
+            allCourses
+        } else {
+            allCourses.map { c ->
+                if (c.id in droppedIds && c.status == CourseStatus.IN_PROGRESS) {
+                    c.copy(status = CourseStatus.DROPPED)
+                } else {
+                    c
+                }
+            }
+        }
+        val overview = if (droppedIds.isEmpty()) {
+            officialOverview
+        } else {
+            calculateGpa.calculateFullOverview(
+                semesters = semesters,
+                allCourses = effectiveCoursesAfterDrop,
+                selectedSemesterId = selectedSemester?.id,
+                gradingRules = prefs.gradingRules,
+                hypotheticalGradesByCourseId = clampedSimGrades.filterKeys { it !in droppedIds }
+            )
+        }
+
+        val (ceilingBefore, standingBefore) = NextTermPlannerCalculator.creditLimitForGpa(
+            gpa = officialOverview.officialSemester.gpa ?: officialOverview.officialCumulative.gpa,
+            isFinalTerm = false,
+            probationThreshold = prefs.gradingRules.probationThreshold
+        )
+        val (ceilingAfter, standingAfter) = NextTermPlannerCalculator.creditLimitForGpa(
+            gpa = overview.predictedSemester.gpa ?: overview.predictedCumulative.gpa,
+            isFinalTerm = false,
+            probationThreshold = prefs.gradingRules.probationThreshold
         )
 
         val breakdown = semesterCourses.map { course ->
@@ -105,11 +148,12 @@ class GpaViewModel @Inject constructor(
             )
         }
 
-        val hasSimulation = semesterCourses.any { course ->
-            course.status == CourseStatus.IN_PROGRESS &&
-                course.countInGpa &&
-                clampedSimGrades.containsKey(course.id)
-        }
+        val hasSimulation = droppedIds.any { id -> semesterCourses.any { it.id == id } } ||
+            semesterCourses.any { course ->
+                course.status == CourseStatus.IN_PROGRESS &&
+                    course.countInGpa &&
+                    clampedSimGrades.containsKey(course.id)
+            }
 
         val trimmedTarget = rawTargetInput.trim()
         val parsedTarget = if (trimmedTarget.isEmpty()) {
@@ -161,6 +205,11 @@ class GpaViewModel @Inject constructor(
             predictedCumulative = overview.predictedCumulative,
             semesterTrendPoints = trendPoints,
             hasActiveSimulation = hasSimulation,
+            simulatedDroppedIds = droppedIds,
+            creditCeilingBefore = ceilingBefore,
+            creditCeilingAfter = ceilingAfter,
+            standingBefore = standingBefore,
+            standingAfter = standingAfter,
             targetGpaInput = rawTargetInput,
             targetGpaResult = targetResult,
             gradingRules = prefs.gradingRules
@@ -172,6 +221,10 @@ class GpaViewModel @Inject constructor(
     )
 
     fun selectSemester(semesterId: String) {
+        if (selectedSemesterId.value != semesterId) {
+            hypotheticalGrades.value = emptyMap()
+            simulatedDroppedIds.value = emptySet()
+        }
         selectedSemesterId.value = semesterId
     }
 
@@ -197,7 +250,18 @@ class GpaViewModel @Inject constructor(
         }
     }
 
+    fun toggleSimulateDrop(courseId: String) {
+        simulatedDroppedIds.update { current ->
+            if (courseId in current) current - courseId else current + courseId
+        }
+    }
+
+    fun clearDropSimulation() {
+        simulatedDroppedIds.value = emptySet()
+    }
+
     fun resetSimulation() {
         hypotheticalGrades.value = emptyMap()
+        simulatedDroppedIds.value = emptySet()
     }
 }

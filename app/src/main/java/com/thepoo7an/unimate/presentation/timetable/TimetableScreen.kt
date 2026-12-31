@@ -28,8 +28,6 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
@@ -63,14 +61,21 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.thepoo7an.unimate.R
 import com.thepoo7an.unimate.domain.model.ClassSession
 import com.thepoo7an.unimate.domain.model.WeekType
+import com.thepoo7an.unimate.presentation.components.LocalScaffoldContentPadding
 import com.thepoo7an.unimate.presentation.components.UniMateEmptyStateCard
 import com.thepoo7an.unimate.presentation.navigation.AppShellUiState
 import com.thepoo7an.unimate.presentation.theme.CourseAccentColors
 import com.thepoo7an.unimate.presentation.util.JalaliDateFormatter
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.QrCode2
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalContext
+import android.widget.Toast
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.thepoo7an.unimate.presentation.share.ScheduleShareDialog
 import com.thepoo7an.unimate.presentation.util.PersianDigits
+import com.thepoo7an.unimate.presentation.theme.UniMateIcons
 
 @Composable
 fun TimetableScreen(
@@ -85,6 +90,9 @@ fun TimetableScreen(
     var sessionEditorTarget by remember { mutableStateOf<Pair<Boolean, ClassSession?>>(false to null) }
     var sessionDeleteTarget by remember { mutableStateOf<TimetableSessionItem?>(null) }
     var showShareDialog by remember { mutableStateOf(false) }
+    var isGridView by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
 
     if (showShareDialog) {
         ScheduleShareDialog(
@@ -93,17 +101,23 @@ fun TimetableScreen(
         )
     }
 
+    val scaffoldPadding = LocalScaffoldContentPadding.current
     Box(modifier = modifier.fillMaxSize()) {
         if (state.activeSemester == null || state.availableCourses.isEmpty()) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = 20.dp),
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = scaffoldPadding.calculateTopPadding() + 20.dp,
+                        bottom = scaffoldPadding.calculateBottomPadding() + 20.dp
+                    ),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 UniMateEmptyStateCard(
-                    icon = Icons.AutoMirrored.Outlined.MenuBook,
+                    icon = UniMateIcons.AutoMirrored.Outlined.MenuBook,
                     title = stringResource(R.string.timetable_no_courses_title),
                     description = stringResource(R.string.timetable_no_courses_desc),
                     modifier = Modifier
@@ -125,7 +139,10 @@ fun TimetableScreen(
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 12.dp, bottom = 92.dp),
+                contentPadding = PaddingValues(
+                    top = scaffoldPadding.calculateTopPadding() + 12.dp,
+                    bottom = scaffoldPadding.calculateBottomPadding() + 92.dp
+                ),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -175,6 +192,79 @@ fun TimetableScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             androidx.compose.material3.OutlinedButton(
+                                onClick = { isGridView = !isGridView },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("timetable_view_toggle_button")
+                            ) {
+                                Icon(
+                                    imageVector = if (isGridView) UniMateIcons.Outlined.ViewDay else UniMateIcons.Outlined.CalendarViewWeek,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = stringResource(
+                                        if (isGridView) R.string.timetable_view_daily else R.string.timetable_view_grid
+                                    ),
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(start = 6.dp)
+                                )
+                            }
+                            androidx.compose.material3.OutlinedButton(
+                                onClick = {
+                                    if (state.visibleParitySessions.isEmpty()) {
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.timetable_wallpaper_empty),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    } else {
+                                        coroutineScope.launch {
+                                            val savedUri = withContext(Dispatchers.Default) {
+                                                val bmp = TimetableWallpaperExporter.renderWallpaper(
+                                                    context = context,
+                                                    semesterTitle = state.activeSemester?.title.orEmpty(),
+                                                    weekParity = state.selectedWeekParity,
+                                                    sessions = state.visibleParitySessions,
+                                                    language = shellState.language
+                                                )
+                                                TimetableWallpaperExporter.saveAndShare(context, bmp)
+                                            }
+                                            Toast.makeText(
+                                                context,
+                                                context.getString(
+                                                    if (savedUri != null) R.string.timetable_wallpaper_saved
+                                                    else R.string.timetable_wallpaper_error
+                                                ),
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("timetable_wallpaper_export_button")
+                            ) {
+                                Icon(
+                                    imageVector = UniMateIcons.Outlined.Image,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.timetable_export_wallpaper),
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(start = 6.dp)
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            androidx.compose.material3.OutlinedButton(
                                 onClick = onOpenScheduleBuilder,
                                 modifier = Modifier
                                     .weight(1f)
@@ -182,7 +272,7 @@ fun TimetableScreen(
                                     .testTag("timetable_builder_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.AutoAwesome,
+                                    imageVector = UniMateIcons.Outlined.AutoAwesome,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -200,7 +290,7 @@ fun TimetableScreen(
                                     .testTag("timetable_qr_share_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.QrCode2,
+                                    imageVector = UniMateIcons.Outlined.QrCode2,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -214,6 +304,18 @@ fun TimetableScreen(
                     }
                 }
 
+                if (isGridView) {
+                    item {
+                        WeeklyTimetableGrid(
+                            sessions = state.visibleParitySessions,
+                            shellState = shellState,
+                            onSessionClick = { item -> sessionEditorTarget = true to item.session },
+                            modifier = Modifier
+                                .widthIn(max = 720.dp)
+                                .padding(horizontal = 16.dp)
+                        )
+                    }
+                } else {
                 item {
                     LazyRow(
                         modifier = Modifier
@@ -252,7 +354,7 @@ fun TimetableScreen(
                         }
 
                         UniMateEmptyStateCard(
-                            icon = Icons.Outlined.Schedule,
+                            icon = UniMateIcons.Outlined.Schedule,
                             title = stringResource(R.string.timetable_empty_title, dayLabel, parityLabel),
                             description = stringResource(R.string.timetable_empty_desc),
                             modifier = Modifier
@@ -310,6 +412,7 @@ fun TimetableScreen(
                         )
                     }
                 }
+                }
 
                 item { Spacer(modifier = Modifier.height(8.dp)) }
             }
@@ -325,7 +428,10 @@ fun TimetableScreen(
                 text = { Text(text = stringResource(R.string.timetable_add_session)) },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(16.dp)
+                    .padding(
+                        end = 16.dp,
+                        bottom = scaffoldPadding.calculateBottomPadding() + 16.dp
+                    )
                     .minimumInteractiveComponentSize()
                     .testTag("timetable_add_session_fab")
             )
@@ -499,7 +605,7 @@ private fun ClassSessionCard(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.Schedule,
+                                    imageVector = UniMateIcons.Outlined.Schedule,
                                     contentDescription = null,
                                     tint = courseAccent,
                                     modifier = Modifier.size(16.dp)

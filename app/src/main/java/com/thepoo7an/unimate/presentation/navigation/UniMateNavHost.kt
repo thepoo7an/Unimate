@@ -1,35 +1,64 @@
 package com.thepoo7an.unimate.presentation.navigation
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -43,18 +72,27 @@ import com.thepoo7an.unimate.R
 import com.thepoo7an.unimate.domain.model.AppLanguage
 import com.thepoo7an.unimate.domain.model.CalendarType
 import com.thepoo7an.unimate.domain.model.ThemeMode
+import com.thepoo7an.unimate.presentation.builder.ScheduleBuilderScreen
 import com.thepoo7an.unimate.presentation.calendar.CalendarTasksScreen
+import com.thepoo7an.unimate.presentation.components.LocalScaffoldContentPadding
+import com.thepoo7an.unimate.presentation.components.PersianLatticeBackdrop
+import com.thepoo7an.unimate.presentation.components.UniMateMotion
 import com.thepoo7an.unimate.presentation.components.UniMateTopAppBar
 import com.thepoo7an.unimate.presentation.courses.CoursesScreen
 import com.thepoo7an.unimate.presentation.dashboard.DashboardScreen
 import com.thepoo7an.unimate.presentation.gpa.GpaScreen
-import com.thepoo7an.unimate.presentation.settings.SettingsScreen
-import com.thepoo7an.unimate.presentation.timetable.TimetableScreen
-import com.thepoo7an.unimate.presentation.builder.ScheduleBuilderScreen
 import com.thepoo7an.unimate.presentation.roadmap.DegreeRoadmapScreen
 import com.thepoo7an.unimate.presentation.search.GlobalSearchDialog
 import com.thepoo7an.unimate.presentation.search.destinationRoute
+import com.thepoo7an.unimate.presentation.settings.SettingsScreen
+import com.thepoo7an.unimate.presentation.timetable.TimetableScreen
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
+import dev.chrisbanes.haze.materials.HazeMaterials
+import dev.chrisbanes.haze.rememberHazeState
 
+@OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun UniMateNavHost(
     shellState: AppShellUiState.Ready,
@@ -72,7 +110,17 @@ fun UniMateNavHost(
         currentDestination.isRoute(AppRoute.DegreeRoadmap)
     var showSearch by rememberSaveable { mutableStateOf(false) }
 
+    val hazeState = rememberHazeState()
+    val barHazeStyle = HazeMaterials.thin(containerColor = MaterialTheme.colorScheme.surface)
+    val layoutDirection = LocalLayoutDirection.current
+    val haptic = LocalHapticFeedback.current
+    val rtlSign = if (layoutDirection == LayoutDirection.Rtl) -1 else 1
+
     val navigateTopLevel: (AppRoute) -> Unit = { target ->
+        val alreadyHere = currentDestination.isRoute(target)
+        if (!alreadyHere) {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
         navController.navigate(target) {
             popUpTo(navController.graph.findStartDestination().id) {
                 saveState = true
@@ -82,8 +130,11 @@ fun UniMateNavHost(
         }
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(
+        modifier = modifier.fillMaxSize()
+    ) {
         val useNavigationRail = maxWidth >= 840.dp
+        PersianLatticeBackdrop()
 
         val topBarTitle = when {
             currentDestination.isRoute(AppRoute.Timetable) -> stringResource(R.string.timetable_title)
@@ -104,8 +155,9 @@ fun UniMateNavHost(
         Row(modifier = Modifier.fillMaxSize()) {
             if (useNavigationRail) {
                 NavigationRail(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = Color.Transparent,
                     modifier = Modifier
+                        .hazeEffect(state = hazeState, style = barHazeStyle)
                         .windowInsetsPadding(
                             WindowInsets.safeDrawing.only(
                                 WindowInsetsSides.Vertical + WindowInsetsSides.Start
@@ -149,7 +201,7 @@ fun UniMateNavHost(
 
             Scaffold(
                 modifier = Modifier.weight(1f),
-                containerColor = MaterialTheme.colorScheme.background,
+                containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets.safeDrawing,
                 topBar = {
                     UniMateTopAppBar(
@@ -164,108 +216,248 @@ fun UniMateNavHost(
                             navController.navigate(AppRoute.Settings()) {
                                 launchSingleTop = true
                             }
-                        }
+                        },
+                        isFrosted = true,
+                        modifier = Modifier.hazeEffect(state = hazeState, style = barHazeStyle)
                     )
                 },
                 bottomBar = {
                     if (!useNavigationRail && !isSecondaryRoute) {
-                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            modifier = Modifier.testTag("bottom_navigation_bar")
+                        val dockShape = RoundedCornerShape(28.dp)
+                        val dockBorder = Brush.linearGradient(
+                            colors = listOf(
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
+                                MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.22f)
+                            )
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .navigationBarsPadding()
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
                         ) {
-                            TopLevelDestination.entries
-                                .filter { it.showInBottomBar }
-                                .forEach { destination ->
-                                    val selected = currentDestination.isRoute(destination.route)
-                                    NavigationBarItem(
-                                        selected = selected,
-                                        onClick = { navigateTopLevel(destination.route) },
-                                        icon = {
-                                            Icon(
-                                                imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
-                                                contentDescription = stringResource(destination.labelRes)
+                            Surface(
+                                shape = dockShape,
+                                color = Color.Transparent,
+                                border = BorderStroke(1.dp, dockBorder),
+                                tonalElevation = 0.dp,
+                                shadowElevation = 12.dp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(dockShape)
+                                    .hazeEffect(state = hazeState, style = barHazeStyle)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(
+                                                MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.56f),
+                                                MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.72f)
                                             )
-                                        },
-                                        label = {
-                                            Text(
-                                                text = stringResource(destination.labelRes),
-                                                style = MaterialTheme.typography.labelSmall,
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        },
-                                        modifier = Modifier.testTag(destination.testTag)
+                                        )
                                     )
+                            ) {
+                                NavigationBar(
+                                    containerColor = Color.Transparent,
+                                    tonalElevation = 0.dp,
+                                    windowInsets = WindowInsets(0, 0, 0, 0),
+                                    modifier = Modifier.testTag("bottom_navigation_bar")
+                                ) {
+                                    TopLevelDestination.entries
+                                        .filter { it.showInBottomBar }
+                                        .forEach { destination ->
+                                            val selected = currentDestination.isRoute(destination.route)
+                                            NavigationBarItem(
+                                                selected = selected,
+                                                onClick = { navigateTopLevel(destination.route) },
+                                                colors = NavigationBarItemDefaults.colors(
+                                                    selectedIconColor = MaterialTheme.colorScheme.tertiary,
+                                                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                                    indicatorColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.16f),
+                                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                                ),
+                                                icon = {
+                                                    val iconScale by animateFloatAsState(
+                                                        targetValue = if (selected) 1.12f else 0.94f,
+                                                        animationSpec = UniMateMotion.TabIconSpring,
+                                                        label = "nav_icon_scale"
+                                                    )
+                                                    AnimatedContent(
+                                                        targetState = selected,
+                                                        transitionSpec = {
+                                                            (fadeIn(tween(150)) + scaleIn(initialScale = 0.85f, animationSpec = tween(150)))
+                                                                .togetherWith(fadeOut(tween(110)) + scaleOut(targetScale = 0.88f, animationSpec = tween(110)))
+                                                        },
+                                                        label = "nav_icon_morph",
+                                                        modifier = Modifier.graphicsLayer {
+                                                            scaleX = iconScale
+                                                            scaleY = iconScale
+                                                        }
+                                                    ) { isSel ->
+                                                        Icon(
+                                                            imageVector = if (isSel) destination.selectedIcon else destination.unselectedIcon,
+                                                            contentDescription = stringResource(destination.labelRes)
+                                                        )
+                                                    }
+                                                },
+                                                label = {
+                                                    Text(
+                                                        text = stringResource(destination.labelRes),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        maxLines = 1,
+                                                        softWrap = false,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                },
+                                                modifier = Modifier.testTag(destination.testTag)
+                                            )
+                                        }
                                 }
+                            }
                         }
                     }
                 }
             ) { innerPadding ->
-                NavHost(
-                    navController = navController,
-                    startDestination = AppRoute.Dashboard,
-                    enterTransition = { fadeIn(animationSpec = tween(220)) },
-                    exitTransition = { fadeOut(animationSpec = tween(180)) },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                ) {
-                    composable<AppRoute.Dashboard> {
-                        DashboardScreen(
-                            shellState = shellState,
-                            onNavigate = { route ->
-                                if (route is AppRoute.Settings ||
-                                    route == AppRoute.ScheduleBuilder ||
-                                    route == AppRoute.DegreeRoadmap
-                                ) {
-                                    navController.navigate(route) {
+                val secondaryEnter: AnimatedContentTransitionScope<NavBackStackEntry>.() -> androidx.compose.animation.EnterTransition = {
+                    fadeIn(animationSpec = tween(240, easing = FastOutSlowInEasing)) +
+                        slideInHorizontally(
+                            animationSpec = tween(260, easing = FastOutSlowInEasing),
+                            initialOffsetX = { fullWidth -> rtlSign * (fullWidth / 5) }
+                        )
+                }
+                val secondaryExit: AnimatedContentTransitionScope<NavBackStackEntry>.() -> androidx.compose.animation.ExitTransition = {
+                    fadeOut(animationSpec = tween(180)) +
+                        slideOutHorizontally(
+                            animationSpec = tween(220, easing = FastOutSlowInEasing),
+                            targetOffsetX = { fullWidth -> rtlSign * (fullWidth / 6) }
+                        )
+                }
+
+                val tabOrder = TopLevelDestination.entries.filter { it.showInBottomBar }
+                fun NavDestination?.tabIndex(): Int =
+                    tabOrder.indexOfFirst { dest -> this.isRoute(dest.route) }
+
+                CompositionLocalProvider(LocalScaffoldContentPadding provides innerPadding) {
+                    NavHost(
+                        navController = navController,
+                        startDestination = AppRoute.Dashboard,
+                        enterTransition = {
+                            val fromIdx = initialState.destination.tabIndex()
+                            val toIdx = targetState.destination.tabIndex()
+                            val dir = if (fromIdx >= 0 && toIdx >= 0 && fromIdx != toIdx) {
+                                if (toIdx > fromIdx) 1 else -1
+                            } else 0
+                            if (dir != 0) {
+                                fadeIn(animationSpec = tween(220, easing = UniMateMotion.DecelEasing)) +
+                                    slideInHorizontally(
+                                        animationSpec = tween(260, easing = UniMateMotion.DecelEasing),
+                                        initialOffsetX = { fullWidth -> rtlSign * dir * (fullWidth / 14) }
+                                    )
+                            } else {
+                                fadeIn(animationSpec = tween(210, easing = UniMateMotion.DecelEasing)) +
+                                    scaleIn(
+                                        initialScale = 0.985f,
+                                        animationSpec = tween(210, easing = UniMateMotion.DecelEasing)
+                                    )
+                            }
+                        },
+                        exitTransition = {
+                            val fromIdx = initialState.destination.tabIndex()
+                            val toIdx = targetState.destination.tabIndex()
+                            val dir = if (fromIdx >= 0 && toIdx >= 0 && fromIdx != toIdx) {
+                                if (toIdx > fromIdx) -1 else 1
+                            } else 0
+                            if (dir != 0) {
+                                fadeOut(animationSpec = tween(150)) +
+                                    slideOutHorizontally(
+                                        animationSpec = tween(200, easing = UniMateMotion.DecelEasing),
+                                        targetOffsetX = { fullWidth -> rtlSign * dir * (fullWidth / 18) }
+                                    )
+                            } else {
+                                fadeOut(animationSpec = tween(150))
+                            }
+                        },
+                        popEnterTransition = {
+                            fadeIn(animationSpec = tween(210, easing = UniMateMotion.DecelEasing)) +
+                                scaleIn(
+                                    initialScale = 0.988f,
+                                    animationSpec = tween(210, easing = UniMateMotion.DecelEasing)
+                                )
+                        },
+                        popExitTransition = { fadeOut(animationSpec = tween(150)) },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .hazeSource(state = hazeState)
+                            .padding(
+                                start = innerPadding.calculateStartPadding(layoutDirection),
+                                end = innerPadding.calculateEndPadding(layoutDirection)
+                            )
+                    ) {
+                        composable<AppRoute.Dashboard> {
+                            DashboardScreen(
+                                shellState = shellState,
+                                onNavigate = { route ->
+                                    if (route is AppRoute.Settings ||
+                                        route == AppRoute.ScheduleBuilder ||
+                                        route == AppRoute.DegreeRoadmap
+                                    ) {
+                                        navController.navigate(route) {
+                                            launchSingleTop = true
+                                        }
+                                    } else {
+                                        navigateTopLevel(route)
+                                    }
+                                }
+                            )
+                        }
+                        composable<AppRoute.Timetable> {
+                            TimetableScreen(
+                                shellState = shellState,
+                                onNavigateToCourses = { navigateTopLevel(AppRoute.Courses) },
+                                onOpenScheduleBuilder = {
+                                    navController.navigate(AppRoute.ScheduleBuilder) {
                                         launchSingleTop = true
                                     }
-                                } else {
-                                    navigateTopLevel(route)
                                 }
-                            }
-                        )
-                    }
-                    composable<AppRoute.Timetable> {
-                        TimetableScreen(
-                            shellState = shellState,
-                            onNavigateToCourses = { navigateTopLevel(AppRoute.Courses) },
-                            onOpenScheduleBuilder = {
-                                navController.navigate(AppRoute.ScheduleBuilder) {
-                                    launchSingleTop = true
-                                }
-                            }
-                        )
-                    }
-                    composable<AppRoute.Courses> {
-                        CoursesScreen(shellState = shellState)
-                    }
-                    composable<AppRoute.Gpa> {
-                        GpaScreen(
-                            shellState = shellState,
-                            onNavigateToCourses = { navigateTopLevel(AppRoute.Courses) }
-                        )
-                    }
-                    composable<AppRoute.CalendarTasks> {
-                        CalendarTasksScreen(shellState = shellState)
-                    }
-                    composable<AppRoute.ScheduleBuilder> {
-                        ScheduleBuilderScreen(shellState = shellState)
-                    }
-                    composable<AppRoute.DegreeRoadmap> {
-                        DegreeRoadmapScreen(shellState = shellState)
-                    }
-                    composable<AppRoute.Settings> { backStackEntry ->
-                        val settingsArgs = backStackEntry.toRoute<AppRoute.Settings>()
-                        SettingsScreen(
-                            shellState = shellState,
-                            scrollToBackup = settingsArgs.scrollToBackup,
-                            onSelectLanguage = onSelectLanguage,
-                            onSelectCalendarType = onSelectCalendarType,
-                            onSelectThemeMode = onSelectThemeMode
-                        )
+                            )
+                        }
+                        composable<AppRoute.Courses> {
+                            CoursesScreen(shellState = shellState)
+                        }
+                        composable<AppRoute.Gpa> {
+                            GpaScreen(
+                                shellState = shellState,
+                                onNavigateToCourses = { navigateTopLevel(AppRoute.Courses) }
+                            )
+                        }
+                        composable<AppRoute.CalendarTasks> {
+                            CalendarTasksScreen(shellState = shellState)
+                        }
+                        composable<AppRoute.ScheduleBuilder>(
+                            enterTransition = secondaryEnter,
+                            popExitTransition = secondaryExit
+                        ) {
+                            ScheduleBuilderScreen(shellState = shellState)
+                        }
+                        composable<AppRoute.DegreeRoadmap>(
+                            enterTransition = secondaryEnter,
+                            popExitTransition = secondaryExit
+                        ) {
+                            DegreeRoadmapScreen(shellState = shellState)
+                        }
+                        composable<AppRoute.Settings>(
+                            enterTransition = secondaryEnter,
+                            popExitTransition = secondaryExit
+                        ) { backStackEntry ->
+                            val settingsArgs = backStackEntry.toRoute<AppRoute.Settings>()
+                            SettingsScreen(
+                                shellState = shellState,
+                                scrollToBackup = settingsArgs.scrollToBackup,
+                                onSelectLanguage = onSelectLanguage,
+                                onSelectCalendarType = onSelectCalendarType,
+                                onSelectThemeMode = onSelectThemeMode
+                            )
+                        }
                     }
                 }
             }

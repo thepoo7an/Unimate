@@ -25,11 +25,19 @@ class AppShellViewModel @Inject constructor(
     private val referenceUtcMillis: Long = System.currentTimeMillis()
 
     val uiState: StateFlow<AppShellUiState.Ready> = settingsRepository.preferences
-        .map { prefs -> prefs.toShellState() }
+        .map { prefs -> prefs.toShellState(isPreferencesLoaded = true) }
         .stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = UserPreferences().toShellState()
+            started = SharingStarted.Eagerly,
+            initialValue = UserPreferences().toShellState(isPreferencesLoaded = false)
+        )
+
+    val isReady: StateFlow<Boolean> = uiState
+        .map { it.isPreferencesLoaded }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = false
         )
 
     fun setLanguage(language: AppLanguage) {
@@ -50,7 +58,9 @@ class AppShellViewModel @Inject constructor(
         }
     }
 
-    private fun UserPreferences.toShellState(): AppShellUiState.Ready {
+    private fun UserPreferences.toShellState(
+        isPreferencesLoaded: Boolean
+    ): AppShellUiState.Ready {
         return AppShellUiState.Ready(
             language = language,
             calendarType = calendarType,
@@ -60,7 +70,8 @@ class AppShellViewModel @Inject constructor(
                 epochMillisUtc = referenceUtcMillis,
                 language = language,
                 calendarType = calendarType
-            )
+            ),
+            isPreferencesLoaded = isPreferencesLoaded
         )
     }
 }

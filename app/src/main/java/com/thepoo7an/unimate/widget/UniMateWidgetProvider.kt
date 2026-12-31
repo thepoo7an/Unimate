@@ -115,16 +115,35 @@ class UniMateWidgetProvider : AppWidgetProvider() {
             .map { it.toDomain() }
             .filter { it.deletedAt == null && it.score == null }
         val nearestExam = exams.mapNotNull { exam ->
+            val startMillis = exam.date + (exam.startTime.coerceAtLeast(0) * 60_000L)
+            if (startMillis < now - 3L * 3_600_000L) return@mapNotNull null
             val days = StudyPlanBuilder.daysUntil(exam.date, now, zone)
-            if (days < 0) return@mapNotNull null
+            val hours = kotlin.math.ceil(((startMillis - now).coerceAtLeast(0L)) / 3_600_000.0).toInt()
             val courseName = courseMap[exam.courseId]?.name ?: return@mapNotNull null
-            Triple(days, courseName, exam.title)
-        }.minByOrNull { it.first }
+            ExamWidgetInfo(startMillis, days, hours, courseName)
+        }.minByOrNull { it.startMillis }
 
         val focusSessions = focusSessionStore.getAll()
         val focusSummary = FocusSummaryBuilder.summarize(focusSessions, now, zone)
         val timerState = focusSessionStore.readTimerState()
         val isRunning = timerState.endAtMillis != null && timerState.endAtMillis > now
+
+        val isExamUrgent = nearestExam != null && nearestExam.hoursLeft <= 48
+        val examPillText = nearestExam?.let { info ->
+            when {
+                info.hoursLeft <= 48 -> context.getString(
+                    R.string.widget_exam_in_hours,
+                    info.courseName,
+                    PersianDigits.formatNumber(info.hoursLeft, lang)
+                )
+                info.days == 0L -> context.getString(R.string.widget_exam_today, info.courseName)
+                else -> context.getString(
+                    R.string.widget_exam_in_days,
+                    info.courseName,
+                    PersianDigits.formatNumber(info.days, lang)
+                )
+            }
+        } ?: context.getString(R.string.widget_no_exam)
 
         return WidgetSnapshot(
             language = lang,
@@ -138,14 +157,8 @@ class UniMateWidgetProvider : AppWidgetProvider() {
                     timeStr
                 }
             } ?: context.getString(R.string.widget_open_to_manage),
-            examPillText = nearestExam?.let { (days, courseName, _) ->
-                val daysStr = PersianDigits.formatNumber(days, lang)
-                if (days == 0L) {
-                    context.getString(R.string.widget_exam_today, courseName)
-                } else {
-                    context.getString(R.string.widget_exam_in_days, courseName, daysStr)
-                }
-            } ?: context.getString(R.string.widget_no_exam),
+            examPillText = examPillText,
+            isExamUrgent = isExamUrgent,
             todayFocusText = context.getString(
                 R.string.widget_focus_today,
                 PersianDigits.formatNumber(focusSummary.todayMinutes, lang)
@@ -162,6 +175,15 @@ class UniMateWidgetProvider : AppWidgetProvider() {
         views.setTextViewText(R.id.widget_next_class_title, snapshot.nextClassTitle)
         views.setTextViewText(R.id.widget_next_class_meta, snapshot.nextClassMeta)
         views.setTextViewText(R.id.widget_next_exam_pill, snapshot.examPillText)
+        views.setInt(
+            R.id.widget_next_exam_pill,
+            "setBackgroundResource",
+            if (snapshot.isExamUrgent) R.drawable.widget_pill_urgent else R.drawable.widget_pill_bg
+        )
+        views.setTextColor(
+            R.id.widget_next_exam_pill,
+            if (snapshot.isExamUrgent) android.graphics.Color.parseColor("#FFE4E6") else android.graphics.Color.parseColor("#E2EEFF")
+        )
         views.setTextViewText(R.id.widget_focus_pill, snapshot.todayFocusText)
         views.setTextViewText(R.id.widget_focus_button, snapshot.focusButtonLabel)
 
@@ -187,11 +209,19 @@ class UniMateWidgetProvider : AppWidgetProvider() {
         return views
     }
 
+    private data class ExamWidgetInfo(
+        val startMillis: Long,
+        val days: Long,
+        val hoursLeft: Int,
+        val courseName: String
+    )
+
     private data class WidgetSnapshot(
         val language: AppLanguage,
         val nextClassTitle: String,
         val nextClassMeta: String,
         val examPillText: String,
+        val isExamUrgent: Boolean,
         val todayFocusText: String,
         val focusButtonLabel: String
     )

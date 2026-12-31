@@ -27,12 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.EventAvailable
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.School
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -43,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -71,13 +67,16 @@ import com.thepoo7an.unimate.domain.model.CourseType
 import com.thepoo7an.unimate.domain.model.Semester
 import com.thepoo7an.unimate.domain.usecase.AttendanceAlertLevel
 import com.thepoo7an.unimate.domain.usecase.CourseAttendanceSummary
+import com.thepoo7an.unimate.presentation.catalog.MajorCatalogDialog
 import com.thepoo7an.unimate.presentation.components.CircularProgressRing
+import com.thepoo7an.unimate.presentation.components.LocalScaffoldContentPadding
 import com.thepoo7an.unimate.presentation.components.TintedIconBadge
 import com.thepoo7an.unimate.presentation.components.UniMateEmptyStateCard
 import com.thepoo7an.unimate.presentation.navigation.AppShellUiState
 import com.thepoo7an.unimate.presentation.theme.CourseAccentColors
 import com.thepoo7an.unimate.presentation.util.JalaliDateFormatter
 import com.thepoo7an.unimate.presentation.util.PersianDigits
+import com.thepoo7an.unimate.presentation.theme.UniMateIcons
 
 @Composable
 fun CoursesScreen(
@@ -93,18 +92,25 @@ fun CoursesScreen(
     var courseEditorTarget by remember { mutableStateOf<Pair<Boolean, Course?>>(false to null) }
     var courseDeleteTarget by remember { mutableStateOf<Course?>(null) }
     var attendanceTargetCourseId by remember { mutableStateOf<String?>(null) }
+    var showMajorCatalogDialog by remember { mutableStateOf(false) }
 
+    val scaffoldPadding = LocalScaffoldContentPadding.current
     Box(modifier = modifier.fillMaxSize()) {
         if (state.selectedSemester == null) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = 20.dp),
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = scaffoldPadding.calculateTopPadding() + 20.dp,
+                        bottom = scaffoldPadding.calculateBottomPadding() + 20.dp
+                    ),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 UniMateEmptyStateCard(
-                    icon = Icons.Outlined.School,
+                    icon = UniMateIcons.Outlined.School,
                     title = stringResource(R.string.courses_no_semester_title),
                     description = stringResource(R.string.courses_no_semester_desc),
                     modifier = Modifier
@@ -131,7 +137,10 @@ fun CoursesScreen(
             val activeViewSemester = state.selectedSemester!!
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(top = 12.dp, bottom = 92.dp),
+                contentPadding = PaddingValues(
+                    top = scaffoldPadding.calculateTopPadding() + 12.dp,
+                    bottom = scaffoldPadding.calculateBottomPadding() + 92.dp
+                ),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -147,6 +156,26 @@ fun CoursesScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp)
                     )
+                }
+
+                item(key = "major_catalog_entry") {
+                    OutlinedButton(
+                        onClick = { showMajorCatalogDialog = true },
+                        modifier = Modifier
+                            .widthIn(max = 720.dp)
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .minimumInteractiveComponentSize()
+                            .testTag("courses_open_major_catalog_button")
+                    ) {
+                        Icon(
+                            imageVector = UniMateIcons.Outlined.LibraryAdd,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.size(8.dp))
+                        Text(text = stringResource(R.string.catalog_open_from_courses))
+                    }
                 }
 
                 if (state.courses.isNotEmpty()) {
@@ -218,7 +247,7 @@ fun CoursesScreen(
                     item {
                         val filterLabel = stringResource(state.selectedFilter.labelRes)
                         UniMateEmptyStateCard(
-                            icon = Icons.AutoMirrored.Outlined.MenuBook,
+                            icon = UniMateIcons.AutoMirrored.Outlined.MenuBook,
                             title = stringResource(R.string.courses_empty_title, filterLabel),
                             description = stringResource(R.string.courses_empty_desc),
                             modifier = Modifier
@@ -268,7 +297,10 @@ fun CoursesScreen(
                 text = { Text(text = stringResource(R.string.courses_add_course)) },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(16.dp)
+                    .padding(
+                        end = 16.dp,
+                        bottom = scaffoldPadding.calculateBottomPadding() + 16.dp
+                    )
                     .minimumInteractiveComponentSize()
                     .testTag("courses_add_course_fab")
             )
@@ -441,6 +473,18 @@ fun CoursesScreen(
             )
         }
     }
+
+    if (showMajorCatalogDialog && state.selectedSemester != null) {
+        val targetSemester = state.selectedSemester!!
+        MajorCatalogDialog(
+            language = shellState.language,
+            targetSemesterId = targetSemester.id,
+            targetSemesterTitle = targetSemester.title,
+            passingGrade = shellState.gradingRules.passingGrade,
+            maxGrade = shellState.gradingRules.maxGrade,
+            onDismiss = { showMajorCatalogDialog = false }
+        )
+    }
 }
 
 @Composable
@@ -589,7 +633,7 @@ private fun SemesterHeaderCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     TintedIconBadge(
-                        icon = Icons.Outlined.School,
+                        icon = UniMateIcons.Outlined.School,
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -639,7 +683,7 @@ private fun SemesterHeaderCard(
                         .testTag("courses_manage_semesters_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Tune,
+                        imageVector = UniMateIcons.Outlined.Tune,
                         contentDescription = stringResource(R.string.cd_manage_semesters),
                         modifier = Modifier.size(18.dp)
                     )
@@ -852,17 +896,17 @@ private fun CourseListCard(
                         AttendanceAlertLevel.SAFE -> Triple(
                             MaterialTheme.colorScheme.surfaceContainerHigh,
                             MaterialTheme.colorScheme.onSurface,
-                            Icons.Outlined.EventAvailable
+                            UniMateIcons.Outlined.EventAvailable
                         )
                         AttendanceAlertLevel.WARNING -> Triple(
                             CourseAccentColors.warningAccent(MaterialTheme.colorScheme).copy(alpha = 0.16f),
                             CourseAccentColors.warningAccent(MaterialTheme.colorScheme),
-                            Icons.Outlined.WarningAmber
+                            UniMateIcons.Outlined.WarningAmber
                         )
                         AttendanceAlertLevel.EXCEEDED -> Triple(
                             MaterialTheme.colorScheme.errorContainer,
                             MaterialTheme.colorScheme.onErrorContainer,
-                            Icons.Outlined.WarningAmber
+                            UniMateIcons.Outlined.WarningAmber
                         )
                     }
                     val absenceRatio = if (attendanceSummary.maxAbsences > 0) {

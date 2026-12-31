@@ -56,6 +56,9 @@ class ClassNotificationReceiver : BroadcastReceiver() {
                     ClassScheduleAlarmScheduler.ACTION_MARK_ATTENDANCE -> {
                         recordQuickAttendance(context, intent)
                     }
+                    ClassScheduleAlarmScheduler.ACTION_EXAM_EVE_REMINDER -> {
+                        showExamEveReminder(context, intent)
+                    }
                 }
             } finally {
                 pendingResult.finish()
@@ -85,6 +88,31 @@ class ClassNotificationReceiver : BroadcastReceiver() {
             .setSmallIcon(R.mipmap.ic_launcher_round)
             .setContentTitle(courseName)
             .setContentText(body)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(openAppIntent(context, notificationId))
+            .build()
+
+        runCatching {
+            NotificationManagerCompat.from(context).notify(notificationId, notification)
+        }
+    }
+
+    private fun showExamEveReminder(context: Context, intent: Intent) {
+        ensureChannel(context)
+        if (!canPostNotifications(context)) return
+
+        val examId = intent.getStringExtra(ClassScheduleAlarmScheduler.EXTRA_EXAM_ID) ?: return
+        val courseName = intent.getStringExtra(ClassScheduleAlarmScheduler.EXTRA_COURSE_NAME).orEmpty()
+            .ifBlank { context.getString(R.string.notification_class_fallback_title) }
+        val examTitle = intent.getStringExtra(ClassScheduleAlarmScheduler.EXTRA_EXAM_TITLE).orEmpty()
+        val label = if (examTitle.isNotBlank()) "$courseName — $examTitle" else courseName
+
+        val notificationId = examId.hashCode() xor 0x3000
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher_round)
+            .setContentTitle(context.getString(R.string.notification_exam_eve_title, label))
+            .setContentText(context.getString(R.string.notification_exam_eve_body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(openAppIntent(context, notificationId))

@@ -21,10 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CardDefaults
@@ -61,11 +58,13 @@ import com.thepoo7an.unimate.domain.model.WeekType
 import com.thepoo7an.unimate.domain.planning.DraftCourse
 import com.thepoo7an.unimate.domain.planning.ScheduleCombination
 import com.thepoo7an.unimate.domain.planning.SchedulePreference
+import com.thepoo7an.unimate.presentation.components.LocalScaffoldContentPadding
 import com.thepoo7an.unimate.presentation.components.TintedIconBadge
 import com.thepoo7an.unimate.presentation.components.UniMateEmptyStateCard
 import com.thepoo7an.unimate.presentation.navigation.AppShellUiState
 import com.thepoo7an.unimate.presentation.util.JalaliDateFormatter
 import com.thepoo7an.unimate.presentation.util.PersianDigits
+import com.thepoo7an.unimate.presentation.theme.UniMateIcons
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -78,11 +77,17 @@ fun ScheduleBuilderScreen(
     var showAddCourseDialog by remember { mutableStateOf(false) }
     var addSectionTarget by remember { mutableStateOf<DraftCourse?>(null) }
 
+    val scaffoldPadding = LocalScaffoldContentPadding.current
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .testTag("schedule_builder_screen"),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = scaffoldPadding.calculateTopPadding() + 14.dp,
+            bottom = scaffoldPadding.calculateBottomPadding() + 14.dp
+        ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -104,7 +109,7 @@ fun ScheduleBuilderScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         TintedIconBadge(
-                            icon = Icons.Outlined.AutoAwesome,
+                            icon = UniMateIcons.Outlined.AutoAwesome,
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Column(modifier = Modifier.weight(1f)) {
@@ -195,7 +200,7 @@ fun ScheduleBuilderScreen(
         if (state.draftCourses.isEmpty()) {
             item {
                 UniMateEmptyStateCard(
-                    icon = Icons.Outlined.Schedule,
+                    icon = UniMateIcons.Outlined.Schedule,
                     title = stringResource(R.string.builder_empty_title),
                     description = stringResource(R.string.builder_empty_desc),
                     modifier = Modifier.widthIn(max = 720.dp)
@@ -253,7 +258,7 @@ fun ScheduleBuilderScreen(
                             }
                             IconButton(onClick = { viewModel.deleteDraftCourse(course.id) }) {
                                 Icon(
-                                    imageVector = Icons.Outlined.DeleteOutline,
+                                    imageVector = UniMateIcons.Outlined.DeleteOutline,
                                     contentDescription = stringResource(R.string.action_delete),
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -284,7 +289,7 @@ fun ScheduleBuilderScreen(
                                             )
                                             IconButton(onClick = { viewModel.deleteSection(course.id, sec.id) }) {
                                                 Icon(
-                                                    imageVector = Icons.Outlined.DeleteOutline,
+                                                    imageVector = UniMateIcons.Outlined.DeleteOutline,
                                                     contentDescription = stringResource(R.string.action_delete),
                                                     modifier = Modifier.size(16.dp)
                                                 )

@@ -22,7 +22,15 @@ import com.thepoo7an.unimate.domain.model.ThemeMode
 import com.thepoo7an.unimate.domain.model.UniMateBackupSchema
 import com.thepoo7an.unimate.domain.model.UserPreferences
 import com.thepoo7an.unimate.domain.model.WeekType
+import com.thepoo7an.unimate.data.preferences.DegreeLevel
+import com.thepoo7an.unimate.data.preferences.DegreeRoadmapSnapshot
+import com.thepoo7an.unimate.data.preferences.StudentProfile
+import com.thepoo7an.unimate.domain.planning.DegreeCategory
+import com.thepoo7an.unimate.domain.planning.DegreeRoadmapTargets
+import com.thepoo7an.unimate.domain.planning.ExamTopicItem
 import com.thepoo7an.unimate.domain.planning.FocusSession
+import com.thepoo7an.unimate.domain.planning.OnboardingPlanSnapshot
+import com.thepoo7an.unimate.domain.planning.PrerequisiteRule
 import com.thepoo7an.unimate.domain.usecase.GradingRuleValidationResult
 import com.thepoo7an.unimate.domain.usecase.ValidateGradingRulesUseCase
 import kotlinx.serialization.Serializable
@@ -163,6 +171,30 @@ data class BackupFocusSessionDto(
 )
 
 @Serializable
+data class BackupStudentProfileDto(
+    val fullName: String = "",
+    val universityName: String = "",
+    val studentId: String = "",
+    val entryYear: String = "",
+    val degreeLevel: String = DegreeLevel.BACHELOR.storageKey,
+    val selectedMajorId: String? = null,
+    val customMajorName: String = "",
+    val currentTerm: Int? = null
+)
+
+@Serializable
+data class BackupRoadmapStateDto(
+    val profile: BackupStudentProfileDto = BackupStudentProfileDto(),
+    val priorCumulativeGpa: Double? = null,
+    val onboardingCompleted: Boolean = false,
+    val onboardingDismissed: Boolean = false,
+    val onboardingPlanSnapshot: OnboardingPlanSnapshot? = null,
+    val targets: DegreeRoadmapTargets = DegreeRoadmapTargets(),
+    val assignments: Map<String, DegreeCategory> = emptyMap(),
+    val prerequisites: List<PrerequisiteRule> = emptyList()
+)
+
+@Serializable
 data class UniMateBackupEnvelope(
     val schemaVersion: Int,
     val appId: String,
@@ -175,7 +207,9 @@ data class UniMateBackupEnvelope(
     val attendanceRecords: List<BackupAttendanceDto> = emptyList(),
     val tasks: List<BackupTaskDto> = emptyList(),
     val studyNotes: List<BackupStudyNoteDto> = emptyList(),
-    val focusSessions: List<BackupFocusSessionDto> = emptyList()
+    val focusSessions: List<BackupFocusSessionDto> = emptyList(),
+    val roadmapState: BackupRoadmapStateDto? = null,
+    val examTopicsByExamId: Map<String, List<ExamTopicItem>>? = null
 )
 
 data class ValidatedBackupSnapshot(
@@ -188,7 +222,9 @@ data class ValidatedBackupSnapshot(
     val attendanceRecords: List<AttendanceEntity>,
     val tasks: List<TaskEntity>,
     val studyNotes: List<StudyNoteEntity>,
-    val focusSessions: List<FocusSession> = emptyList()
+    val focusSessions: List<FocusSession> = emptyList(),
+    val roadmapState: DegreeRoadmapSnapshot? = null,
+    val examTopicsByExamId: Map<String, List<ExamTopicItem>>? = null
 )
 
 sealed interface BackupParseOutcome {
@@ -216,6 +252,8 @@ class JsonBackupManager @Inject constructor(
         tasks: List<TaskEntity>,
         studyNotes: List<StudyNoteEntity>,
         focusSessions: List<FocusSession> = emptyList(),
+        roadmapState: DegreeRoadmapSnapshot? = null,
+        examTopicsByExamId: Map<String, List<ExamTopicItem>>? = null,
         exportedAtUtc: Long = System.currentTimeMillis()
     ): Pair<String, BackupSummary> {
         val envelope = UniMateBackupEnvelope(
@@ -346,7 +384,29 @@ class JsonBackupManager @Inject constructor(
                     minutes = it.minutes,
                     endedAtMillis = it.endedAtMillis
                 )
-            }
+            },
+            roadmapState = roadmapState?.let { state ->
+                BackupRoadmapStateDto(
+                    profile = BackupStudentProfileDto(
+                        fullName = state.profile.fullName,
+                        universityName = state.profile.universityName,
+                        studentId = state.profile.studentId,
+                        entryYear = state.profile.entryYear,
+                        degreeLevel = state.profile.degreeLevel.storageKey,
+                        selectedMajorId = state.profile.selectedMajorId,
+                        customMajorName = state.profile.customMajorName,
+                        currentTerm = state.profile.currentTerm
+                    ),
+                    priorCumulativeGpa = state.priorCumulativeGpa,
+                    onboardingCompleted = state.onboardingCompleted,
+                    onboardingDismissed = state.onboardingDismissed,
+                    onboardingPlanSnapshot = state.onboardingPlanSnapshot,
+                    targets = state.targets,
+                    assignments = state.assignments,
+                    prerequisites = state.prerequisites
+                )
+            },
+            examTopicsByExamId = examTopicsByExamId
         )
 
         val summary = BackupSummary(
@@ -359,7 +419,9 @@ class JsonBackupManager @Inject constructor(
             attendanceCount = attendanceRecords.count { it.deletedAt == null },
             taskCount = tasks.count { it.deletedAt == null },
             noteCount = studyNotes.count { it.deletedAt == null },
-            focusSessionCount = focusSessions.size
+            focusSessionCount = focusSessions.size,
+            examTopicCount = examTopicsByExamId?.values?.sumOf { it.size } ?: 0,
+            hasProfileBackup = roadmapState?.profile?.hasAnyIdentity == true
         )
         return json.encodeToString(envelope) to summary
     }
@@ -648,6 +710,47 @@ class JsonBackupManager @Inject constructor(
             )
         }
 
+        val validatedRoadmapState = envelope.roadmapState?.let { dto ->
+            val priorGpa = dto.priorCumulativeGpa
+            if (priorGpa != null && (!priorGpa.isFinite() || priorGpa < 0.0)) {
+                return BackupParseOutcome.Invalid(BackupError.InvalidEntityData)
+            }
+            val safeTerm = dto.profile.currentTerm?.takeIf { it in 1..12 }
+            val safeAssignments = dto.assignments.filterKeys { it.isNotBlank() }
+            val safePrereqs = dto.prerequisites.filter {
+                it.courseName.isNotBlank() && it.requiredCourseName.isNotBlank()
+            }
+            DegreeRoadmapSnapshot(
+                profile = StudentProfile(
+                    fullName = dto.profile.fullName.trim(),
+                    universityName = dto.profile.universityName.trim(),
+                    studentId = dto.profile.studentId.trim(),
+                    entryYear = dto.profile.entryYear.trim(),
+                    degreeLevel = DegreeLevel.fromKey(dto.profile.degreeLevel),
+                    selectedMajorId = dto.profile.selectedMajorId?.takeIf { it.isNotBlank() },
+                    customMajorName = dto.profile.customMajorName.trim(),
+                    currentTerm = safeTerm
+                ),
+                priorCumulativeGpa = priorGpa,
+                onboardingCompleted = dto.onboardingCompleted,
+                onboardingDismissed = dto.onboardingDismissed || dto.onboardingCompleted,
+                onboardingPlanSnapshot = dto.onboardingPlanSnapshot,
+                targets = dto.targets,
+                assignments = safeAssignments,
+                prerequisites = safePrereqs
+            )
+        }
+
+        val validatedExamTopics = envelope.examTopicsByExamId?.let { rawMap ->
+            rawMap.entries
+                .filter { (examId, _) -> examId in assessmentIds }
+                .mapNotNull { (examId, items) ->
+                    val cleaned = items.filter { it.id.isNotBlank() && it.title.isNotBlank() }
+                    if (cleaned.isEmpty()) null else examId to cleaned
+                }
+                .toMap()
+        }
+
         val summary = BackupSummary(
             schemaVersion = envelope.schemaVersion,
             exportedAtUtc = envelope.exportedAtUtc,
@@ -658,7 +761,9 @@ class JsonBackupManager @Inject constructor(
             attendanceCount = attendanceRecords.count { it.deletedAt == null },
             taskCount = tasks.count { it.deletedAt == null },
             noteCount = notes.count { it.deletedAt == null },
-            focusSessionCount = focusSessions.size
+            focusSessionCount = focusSessions.size,
+            examTopicCount = validatedExamTopics?.values?.sumOf { it.size } ?: 0,
+            hasProfileBackup = validatedRoadmapState?.profile?.hasAnyIdentity == true
         )
 
         return BackupParseOutcome.Valid(
@@ -677,7 +782,9 @@ class JsonBackupManager @Inject constructor(
                 attendanceRecords = attendanceRecords,
                 tasks = tasks,
                 studyNotes = notes,
-                focusSessions = focusSessions
+                focusSessions = focusSessions,
+                roadmapState = validatedRoadmapState,
+                examTopicsByExamId = validatedExamTopics
             )
         )
     }

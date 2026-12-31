@@ -7,6 +7,8 @@ import com.thepoo7an.unimate.data.backup.BackupParseOutcome
 import com.thepoo7an.unimate.data.backup.JsonBackupManager
 import com.thepoo7an.unimate.data.local.UniMateDatabase
 import com.thepoo7an.unimate.data.mapper.toDomain
+import com.thepoo7an.unimate.data.preferences.DegreeRoadmapStore
+import com.thepoo7an.unimate.data.preferences.ExamSurvivalStore
 import com.thepoo7an.unimate.data.preferences.FocusSessionStore
 import com.thepoo7an.unimate.domain.model.BackupError
 import com.thepoo7an.unimate.domain.model.BackupExportResult
@@ -30,7 +32,9 @@ class BackupRepositoryImpl @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val reminderScheduler: TaskReminderScheduler,
     private val jsonBackupManager: JsonBackupManager,
-    private val focusSessionStore: FocusSessionStore
+    private val focusSessionStore: FocusSessionStore,
+    private val degreeRoadmapStore: DegreeRoadmapStore,
+    private val examSurvivalStore: ExamSurvivalStore
 ) : BackupRepository {
 
     override suspend fun exportToJson(): BackupExportResult = withContext(Dispatchers.IO) {
@@ -44,6 +48,8 @@ class BackupRepositoryImpl @Inject constructor(
             val tasks = database.taskDao().getAllRaw()
             val notes = database.studyNoteDao().getAllRaw()
             val focusSessions = focusSessionStore.getAll()
+            val roadmapState = degreeRoadmapStore.exportSnapshot()
+            val examTopics = examSurvivalStore.getAll()
 
             val (json, summary) = jsonBackupManager.encodeBackup(
                 preferences = preferences,
@@ -54,7 +60,9 @@ class BackupRepositoryImpl @Inject constructor(
                 attendanceRecords = attendance,
                 tasks = tasks,
                 studyNotes = notes,
-                focusSessions = focusSessions
+                focusSessions = focusSessions,
+                roadmapState = roadmapState,
+                examTopicsByExamId = examTopics
             )
             BackupExportResult.Success(json = json, summary = summary)
         } catch (_: Exception) {
@@ -147,6 +155,8 @@ class BackupRepositoryImpl @Inject constructor(
         settingsRepository.setThemeMode(snapshot.preferences.themeMode)
         settingsRepository.updateGradingRules(snapshot.preferences.gradingRules)
         focusSessionStore.replaceAll(snapshot.focusSessions)
+        snapshot.roadmapState?.let { degreeRoadmapStore.restoreSnapshot(it) }
+        snapshot.examTopicsByExamId?.let { examSurvivalStore.replaceAll(it) }
 
         previousPendingIds.forEach(reminderScheduler::cancel)
         val restoredPending = database.taskDao().getPendingReminders().map { it.toDomain() }

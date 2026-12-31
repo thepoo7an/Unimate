@@ -17,10 +17,12 @@ import com.thepoo7an.unimate.domain.repository.AssessmentRepository
 import com.thepoo7an.unimate.domain.repository.ClassSessionRepository
 import com.thepoo7an.unimate.domain.repository.CourseRepository
 import com.thepoo7an.unimate.domain.repository.SemesterRepository
+import com.thepoo7an.unimate.domain.share.FreeTimeWindow
 import com.thepoo7an.unimate.domain.share.ScheduleShareCodec
 import com.thepoo7an.unimate.domain.share.ShareDecodeResult
 import com.thepoo7an.unimate.domain.share.SharedCourseDto
 import com.thepoo7an.unimate.domain.share.SharedExamDto
+import com.thepoo7an.unimate.domain.share.SharedFreeTimeFinder
 import com.thepoo7an.unimate.domain.share.SharedSchedulePayload
 import com.thepoo7an.unimate.domain.share.SharedSessionDto
 import com.thepoo7an.unimate.widget.WidgetUpdater
@@ -46,6 +48,7 @@ data class ScheduleShareUiState(
     val examCount: Int = 0,
     val importInput: String = "",
     val pendingImport: SharedSchedulePayload? = null,
+    val sharedFreeSlots: List<FreeTimeWindow> = emptyList(),
     val importError: Boolean = false,
     val importSuccess: Boolean = false,
     val hasActiveSemester: Boolean = false
@@ -138,17 +141,54 @@ class ScheduleShareViewModel @Inject constructor(
     }
 
     fun onImportTextChanged(value: String) {
-        _uiState.update { it.copy(importInput = value, importError = false, importSuccess = false, pendingImport = null) }
+        _uiState.update {
+            it.copy(
+                importInput = value,
+                importError = false,
+                importSuccess = false,
+                pendingImport = null,
+                sharedFreeSlots = emptyList()
+            )
+        }
     }
 
     fun inspectImportText() {
         val raw = _uiState.value.importInput
         when (val result = ScheduleShareCodec.decode(raw)) {
-            is ShareDecodeResult.Valid -> _uiState.update {
-                it.copy(pendingImport = result.payload, importError = false, importSuccess = false)
+            is ShareDecodeResult.Valid -> {
+                viewModelScope.launch {
+                    val activeSemester = semesterRepository.observeActiveSemester().first()
+                    val mySessions = if (activeSemester != null) {
+                        val activeCourseIds = courseRepository.observeCoursesBySemester(activeSemester.id).first()
+                            .filter { it.deletedAt == null && it.status != CourseStatus.DROPPED }
+                            .map { it.id }
+                            .toSet()
+                        sessionRepository.observeAllSessions().first()
+                            .filter { it.deletedAt == null && it.courseId in activeCourseIds }
+                    } else {
+                        emptyList()
+                    }
+                    val commonFree = SharedFreeTimeFinder.findCommonFreeSlots(
+                        mySessions = mySessions,
+                        friendPayload = result.payload
+                    )
+                    _uiState.update {
+                        it.copy(
+                            pendingImport = result.payload,
+                            sharedFreeSlots = commonFree,
+                            importError = false,
+                            importSuccess = false
+                        )
+                    }
+                }
             }
             ShareDecodeResult.Invalid -> _uiState.update {
-                it.copy(pendingImport = null, importError = true, importSuccess = false)
+                it.copy(
+                    pendingImport = null,
+                    sharedFreeSlots = emptyList(),
+                    importError = true,
+                    importSuccess = false
+                )
             }
         }
     }

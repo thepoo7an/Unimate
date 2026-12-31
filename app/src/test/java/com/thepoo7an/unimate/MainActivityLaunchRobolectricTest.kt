@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,7 +22,41 @@ class MainActivityLaunchRobolectricTest {
 
     @Test
     fun `main activity launches and navigates across all screens and toggles language without crashing`() {
-        composeRule.waitForIdle()
+        // Fresh install must show the mandatory full-screen onboarding wizard first
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodes(
+                androidx.compose.ui.test.hasTestTag("full_onboarding_screen")
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Step 1: Enter required name and pick custom major
+        composeRule.onNodeWithTag("full_onboard_input_name").performScrollTo().performTextInput("پویان")
+        composeRule.onNodeWithTag("full_onboard_major_other").performScrollTo().performClick()
+        composeRule.onNodeWithTag("full_onboard_input_custom_major").performScrollTo().performTextInput("مهندسی نرم‌افزار")
+        composeRule.onNodeWithTag("full_onboard_step1_next").performClick()
+
+        // Step 2: Select term 3 and run analysis
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodes(
+                androidx.compose.ui.test.hasTestTag("full_onboard_term_3")
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("full_onboard_term_3").performScrollTo().performClick()
+        composeRule.onNodeWithTag("full_onboard_analyze_button").performClick()
+
+        // Step 3: Wait for analysis reveal and enter the optimized app
+        composeRule.waitUntil(timeoutMillis = 6_000) {
+            composeRule.onAllNodes(
+                androidx.compose.ui.test.hasTestTag("full_onboard_enter_app")
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("full_onboard_enter_app").performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodes(
+                androidx.compose.ui.test.hasTestTag("dashboard_upcoming_hero_card")
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithTag("dashboard_upcoming_hero_card").assertIsDisplayed()
 
         composeRule.onNodeWithTag("nav_item_timetable").performClick()

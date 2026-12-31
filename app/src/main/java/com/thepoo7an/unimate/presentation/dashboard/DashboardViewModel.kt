@@ -2,11 +2,14 @@ package com.thepoo7an.unimate.presentation.dashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.thepoo7an.unimate.data.preferences.DegreeRoadmapStore
+import com.thepoo7an.unimate.data.preferences.StudentProfile
 import com.thepoo7an.unimate.domain.model.Assessment
 import com.thepoo7an.unimate.domain.model.ClassSession
 import com.thepoo7an.unimate.domain.model.Course
 import com.thepoo7an.unimate.domain.model.CourseStatus
 import com.thepoo7an.unimate.domain.model.StudyTask
+import com.thepoo7an.unimate.domain.planning.OnboardingPlanSnapshot
 import com.thepoo7an.unimate.domain.notification.TaskReminderScheduler
 import com.thepoo7an.unimate.domain.repository.AssessmentRepository
 import com.thepoo7an.unimate.domain.repository.ClassSessionRepository
@@ -50,7 +53,9 @@ sealed interface DashboardUiState {
         val upcomingTasks: List<DashboardTaskPreview> = emptyList(),
         val todayClasses: List<DashboardSessionPreview> = emptyList(),
         val intelligence: SemesterIntelligenceResult = SemesterIntelligenceResult(),
-        val showBackupReminder: Boolean = false
+        val showBackupReminder: Boolean = false,
+        val studentProfile: StudentProfile = StudentProfile(),
+        val planSnapshot: OnboardingPlanSnapshot? = null
     ) : DashboardUiState
 }
 
@@ -63,6 +68,7 @@ class DashboardViewModel @Inject constructor(
     private val taskRepository: TaskRepository,
     private val reminderScheduler: TaskReminderScheduler,
     private val settingsRepository: SettingsRepository,
+    private val degreeRoadmapStore: DegreeRoadmapStore,
     private val shouldShowBackupReminder: ShouldShowBackupReminder,
     private val computeSemesterIntelligence: ComputeSemesterIntelligenceUseCase
 ) : ViewModel() {
@@ -149,8 +155,10 @@ class DashboardViewModel @Inject constructor(
 
     val uiState: StateFlow<DashboardUiState.Ready> = combine(
         academicSnapshotFlow,
-        settingsRepository.preferences
-    ) { snapshot, prefs ->
+        settingsRepository.preferences,
+        degreeRoadmapStore.studentProfile,
+        degreeRoadmapStore.onboardingPlanSnapshot
+    ) { snapshot, prefs, profile, planSnapshot ->
         val showReminder = shouldShowBackupReminder(
             hasCourseOrTask = snapshot.hasCourseOrTask,
             lastBackupExportAt = prefs.lastBackupExportAt,
@@ -164,7 +172,9 @@ class DashboardViewModel @Inject constructor(
             upcomingTasks = snapshot.upcomingTasks,
             todayClasses = snapshot.todayClasses,
             intelligence = snapshot.intelligence,
-            showBackupReminder = showReminder
+            showBackupReminder = showReminder,
+            studentProfile = profile,
+            planSnapshot = planSnapshot
         )
     }.stateIn(
         scope = viewModelScope,

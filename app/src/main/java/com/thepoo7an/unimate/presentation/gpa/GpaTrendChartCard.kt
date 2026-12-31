@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoGraph
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
@@ -27,6 +25,7 @@ import com.thepoo7an.unimate.presentation.components.GpaTrendPoint
 import com.thepoo7an.unimate.presentation.components.SemesterGpaTrendChart
 import com.thepoo7an.unimate.presentation.components.TintedIconBadge
 import com.thepoo7an.unimate.presentation.util.PersianDigits
+import com.thepoo7an.unimate.presentation.theme.UniMateIcons
 
 @Composable
 fun GpaTrendChartCard(
@@ -59,7 +58,7 @@ fun GpaTrendChartCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     TintedIconBadge(
-                        icon = Icons.Outlined.AutoGraph,
+                        icon = UniMateIcons.Outlined.AutoGraph,
                         tint = MaterialTheme.colorScheme.tertiary
                     )
                     Text(

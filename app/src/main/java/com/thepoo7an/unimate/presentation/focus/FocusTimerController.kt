@@ -129,6 +129,29 @@ class FocusTimerController @Inject constructor(
         }
     }
 
+    /** Starts a Pomodoro work session bound to [courseId], or toggles pause/resume if already active for it. */
+    fun startFocusForCourse(courseId: String) {
+        val now = System.currentTimeMillis()
+        val current = _state.value
+        if (current.courseId == courseId && current.mode == FocusMode.WORK) {
+            toggle()
+            return
+        }
+        stopTicker()
+        val next = FocusTimerState(
+            mode = FocusMode.WORK,
+            remainingSeconds = WORK_SECONDS,
+            endAtMillis = now + WORK_SECONDS * 1000L,
+            courseId = courseId,
+            tickMillis = now
+        )
+        startTicker()
+        _state.value = next
+        persistAsync(next)
+        notificationHelper.updateNotification(next)
+        WidgetUpdater.requestUpdate(context)
+    }
+
     fun toggle() {
         val now = System.currentTimeMillis()
         val current = _state.value

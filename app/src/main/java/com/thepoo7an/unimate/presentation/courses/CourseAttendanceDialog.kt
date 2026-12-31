@@ -14,12 +14,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -56,6 +53,7 @@ import com.thepoo7an.unimate.domain.usecase.CourseAttendanceSummary
 import com.thepoo7an.unimate.presentation.navigation.AppShellUiState
 import com.thepoo7an.unimate.presentation.util.JalaliDateFormatter
 import com.thepoo7an.unimate.presentation.util.PersianDigits
+import com.thepoo7an.unimate.presentation.theme.UniMateIcons
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -152,7 +150,7 @@ fun CourseAttendanceDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.WarningAmber,
+                                imageVector = UniMateIcons.Outlined.WarningAmber,
                                 contentDescription = null,
                                 tint = if (isExceeded) {
                                     MaterialTheme.colorScheme.onErrorContainer
@@ -224,7 +222,7 @@ fun CourseAttendanceDialog(
                         .testTag("attendance_date_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.CalendarMonth,
+                        imageVector = UniMateIcons.Outlined.CalendarMonth,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -294,7 +292,7 @@ fun CourseAttendanceDialog(
                         records.forEach { record ->
                             val statusIcon = when (record.status) {
                                 AttendanceStatus.PRESENT -> Icons.Outlined.CheckCircle
-                                AttendanceStatus.ABSENT -> Icons.Outlined.EventBusy
+                                AttendanceStatus.ABSENT -> UniMateIcons.Outlined.EventBusy
                                 AttendanceStatus.EXCUSED -> Icons.Outlined.Info
                             }
                             val statusLabelRes = when (record.status) {

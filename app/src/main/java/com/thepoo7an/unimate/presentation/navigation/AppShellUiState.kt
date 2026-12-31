@@ -11,6 +11,7 @@ sealed interface AppShellUiState {
         val calendarType: CalendarType = CalendarType.JALALI,
         val themeMode: ThemeMode = ThemeMode.SYSTEM,
         val gradingRules: GradingRules = GradingRules(),
-        val todayFormatted: String = ""
+        val todayFormatted: String = "",
+        val isPreferencesLoaded: Boolean = true
     ) : AppShellUiState
 }

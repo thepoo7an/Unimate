@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -35,6 +33,7 @@ import com.thepoo7an.unimate.domain.usecase.TargetGpaResult
 import com.thepoo7an.unimate.domain.usecase.TargetGpaStatus
 import com.thepoo7an.unimate.presentation.util.PersianDigits
 import kotlin.math.abs
+import com.thepoo7an.unimate.presentation.theme.UniMateIcons
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -78,7 +77,7 @@ fun TargetGpaCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.TrackChanges,
+                    imageVector = UniMateIcons.Outlined.TrackChanges,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary
                 )

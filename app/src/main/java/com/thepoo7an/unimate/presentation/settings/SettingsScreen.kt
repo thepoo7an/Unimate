@@ -21,16 +21,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Backup
-import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -60,9 +52,6 @@ import androidx.compose.ui.unit.dp
 import android.app.NotificationManager
 import android.content.Context
 import android.provider.Settings
-import androidx.compose.material.icons.outlined.DoNotDisturbOn
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +59,9 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.thepoo7an.unimate.presentation.profile.StudentProfileCard
+import com.thepoo7an.unimate.presentation.profile.StudentProfileEditDialog
+import com.thepoo7an.unimate.presentation.profile.StudentProfileViewModel
 import com.thepoo7an.unimate.presentation.share.ScheduleShareDialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -80,11 +72,13 @@ import com.thepoo7an.unimate.domain.model.CalendarType
 import com.thepoo7an.unimate.domain.model.RepeatedCoursePolicy
 import com.thepoo7an.unimate.domain.model.ThemeMode
 import com.thepoo7an.unimate.domain.usecase.GradingRuleValidationError
+import com.thepoo7an.unimate.presentation.components.LocalScaffoldContentPadding
 import com.thepoo7an.unimate.presentation.components.TintedIconBadge
 import com.thepoo7an.unimate.presentation.navigation.AppShellUiState
 import com.thepoo7an.unimate.presentation.util.JalaliDateFormatter
 import com.thepoo7an.unimate.presentation.util.PersianDigits
 import java.time.LocalDate
+import com.thepoo7an.unimate.presentation.theme.UniMateIcons
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -98,6 +92,9 @@ fun SettingsScreen(
     settingsViewModel: SettingsViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
+    val profileViewModel: StudentProfileViewModel = hiltViewModel()
+    val profileState by profileViewModel.uiState.collectAsStateWithLifecycle()
+    var showProfileDialog by remember { mutableStateOf(false) }
     val rulesState by settingsViewModel.rulesState.collectAsStateWithLifecycle()
     val backupState by settingsViewModel.backupState.collectAsStateWithLifecycle()
     val crashReportState by settingsViewModel.crashReportState.collectAsStateWithLifecycle()
@@ -126,6 +123,30 @@ fun SettingsScreen(
         ScheduleShareDialog(
             language = shellState.language,
             onDismiss = { showQrShareDialog = false }
+        )
+    }
+
+    if (showProfileDialog) {
+        StudentProfileEditDialog(
+            initialProfile = profileState.profile,
+            majors = profileState.majors,
+            language = shellState.language,
+            isSaving = profileState.isSaving,
+            onDismiss = { showProfileDialog = false },
+            onSave = { fullName, universityName, studentId, entryYear, degreeLevel, majorId, customMajor, currentTerm ->
+                profileViewModel.saveProfile(
+                    fullName = fullName,
+                    universityName = universityName,
+                    studentId = studentId,
+                    entryYear = entryYear,
+                    degreeLevel = degreeLevel,
+                    selectedMajorId = majorId,
+                    customMajorName = customMajor,
+                    currentTerm = currentTerm,
+                    language = shellState.language,
+                    onSaved = { showProfileDialog = false }
+                )
+            }
         )
     }
 
@@ -165,14 +186,27 @@ fun SettingsScreen(
         }
     }
 
+    val scaffoldPadding = LocalScaffoldContentPadding.current
     Column(
         modifier = modifier
             .fillMaxSize()
+            .padding(top = scaffoldPadding.calculateTopPadding())
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                bottom = scaffoldPadding.calculateBottomPadding() + 12.dp
+            ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        StudentProfileCard(
+            profileState = profileState,
+            language = shellState.language,
+            onEditClick = { showProfileDialog = true }
+        )
+
         OutlinedCard(
             shape = MaterialTheme.shapes.large,
             colors = CardDefaults.outlinedCardColors(
@@ -192,7 +226,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     TintedIconBadge(
-                        icon = Icons.Outlined.Palette,
+                        icon = UniMateIcons.Outlined.Palette,
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Text(
@@ -314,7 +348,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     TintedIconBadge(
-                        icon = Icons.Outlined.NotificationsActive,
+                        icon = UniMateIcons.Outlined.NotificationsActive,
                         tint = MaterialTheme.colorScheme.tertiary
                     )
                     Text(
@@ -406,7 +440,7 @@ fun SettingsScreen(
                             .testTag("settings_grant_dnd_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.DoNotDisturbOn,
+                            imageVector = UniMateIcons.Outlined.DoNotDisturbOn,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
@@ -425,7 +459,7 @@ fun SettingsScreen(
                         .testTag("settings_qr_share_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.QrCode2,
+                        imageVector = UniMateIcons.Outlined.QrCode2,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -456,7 +490,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     TintedIconBadge(
-                        icon = Icons.Outlined.Tune,
+                        icon = UniMateIcons.Outlined.Tune,
                         tint = MaterialTheme.colorScheme.secondary
                     )
                     Text(
@@ -659,7 +693,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     TintedIconBadge(
-                        icon = Icons.Outlined.Backup,
+                        icon = UniMateIcons.Outlined.Backup,
                         tint = MaterialTheme.colorScheme.tertiary
                     )
                     Text(
@@ -719,7 +753,7 @@ fun SettingsScreen(
                             )
                         } else {
                             Icon(
-                                imageVector = Icons.Outlined.Download,
+                                imageVector = UniMateIcons.Outlined.Download,
                                 contentDescription = null,
                                 modifier = Modifier.padding(end = 6.dp)
                             )
@@ -755,7 +789,7 @@ fun SettingsScreen(
                             .testTag("settings_import_backup_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.UploadFile,
+                            imageVector = UniMateIcons.Outlined.UploadFile,
                             contentDescription = null,
                             modifier = Modifier.padding(end = 6.dp)
                         )
@@ -787,7 +821,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     TintedIconBadge(
-                        icon = Icons.Outlined.BugReport,
+                        icon = UniMateIcons.Outlined.BugReport,
                         tint = MaterialTheme.colorScheme.error
                     )
                     Text(
@@ -842,7 +876,7 @@ fun SettingsScreen(
                                 .testTag("settings_clear_crash_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.DeleteOutline,
+                                imageVector = UniMateIcons.Outlined.DeleteOutline,
                                 contentDescription = null,
                                 modifier = Modifier.padding(end = 6.dp)
                             )
@@ -973,7 +1007,7 @@ private fun BackupFeedbackBanner(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Icon(
-                imageVector = if (isError) Icons.Outlined.ErrorOutline else Icons.Outlined.CheckCircle,
+                imageVector = if (isError) UniMateIcons.Outlined.ErrorOutline else Icons.Outlined.CheckCircle,
                 contentDescription = null,
                 tint = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
             )

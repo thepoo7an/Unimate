@@ -16,10 +16,14 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.thepoo7an.unimate.domain.model.AppLanguage
 import com.thepoo7an.unimate.presentation.navigation.AppShellViewModel
 import com.thepoo7an.unimate.presentation.navigation.UniMateNavHost
+import com.thepoo7an.unimate.presentation.onboarding.FullOnboardingScreen
+import com.thepoo7an.unimate.presentation.onboarding.FullOnboardingViewModel
+import com.thepoo7an.unimate.presentation.onboarding.OnboardingGateState
 import com.thepoo7an.unimate.presentation.theme.UniMateTheme
 import dagger.hilt.android.AndroidEntryPoint
 import java.util.Locale
@@ -28,12 +32,26 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
 
     private val appShellViewModel: AppShellViewModel by viewModels()
+    private val onboardingViewModel: FullOnboardingViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        splashScreen.setKeepOnScreenCondition {
+            !appShellViewModel.isReady.value ||
+                onboardingViewModel.uiState.value.gateState == OnboardingGateState.LOADING
+        }
+        splashScreen.setOnExitAnimationListener { splashViewProvider ->
+            splashViewProvider.view.animate()
+                .alpha(0f)
+                .setDuration(220L)
+                .withEndAction { splashViewProvider.remove() }
+                .start()
+        }
         enableEdgeToEdge()
         setContent {
             val shellState by appShellViewModel.uiState.collectAsStateWithLifecycle()
+            val onboardingState by onboardingViewModel.uiState.collectAsStateWithLifecycle()
             val baseContext = LocalContext.current
             val baseConfiguration = LocalConfiguration.current
             val (localizedConfig, localizedContext) = remember(
@@ -55,12 +73,40 @@ class MainActivity : ComponentActivity() {
                 LocalLayoutDirection provides layoutDirection
             ) {
                 UniMateTheme(themeMode = shellState.themeMode) {
-                    UniMateNavHost(
-                        shellState = shellState,
-                        onSelectLanguage = appShellViewModel::setLanguage,
-                        onSelectCalendarType = appShellViewModel::setCalendarType,
-                        onSelectThemeMode = appShellViewModel::setThemeMode
-                    )
+                    if (onboardingState.gateState == OnboardingGateState.REQUIRED) {
+                        FullOnboardingScreen(
+                            state = onboardingState,
+                            language = shellState.language,
+                            maxGrade = shellState.gradingRules.maxGrade,
+                            onFullNameChanged = onboardingViewModel::onFullNameChanged,
+                            onUniversityChanged = onboardingViewModel::onUniversityChanged,
+                            onDegreeLevelSelected = onboardingViewModel::onDegreeLevelSelected,
+                            onMajorQueryChanged = onboardingViewModel::onMajorQueryChanged,
+                            onSelectCatalogMajor = onboardingViewModel::selectCatalogMajor,
+                            onSelectCustomMajor = onboardingViewModel::selectCustomMajorMode,
+                            onCustomMajorNameChanged = onboardingViewModel::onCustomMajorNameChanged,
+                            onGoToStep1 = onboardingViewModel::goToStep1,
+                            onBackToStep0 = onboardingViewModel::backToStep0,
+                            onBackToStep1 = onboardingViewModel::backToStep1,
+                            onSelectTerm = onboardingViewModel::selectTerm,
+                            onToggleCurrentCourse = onboardingViewModel::toggleCurrentCourse,
+                            onTogglePriorCoursePassed = onboardingViewModel::togglePriorCoursePassed,
+                            onMarkAllPriorPassed = onboardingViewModel::markAllPriorTermsPassed,
+                            onManualUnitsChanged = onboardingViewModel::onManualUnitsChanged,
+                            onManualPassedUnitsChanged = onboardingViewModel::onManualPassedUnitsChanged,
+                            onPriorGpaChanged = onboardingViewModel::onPriorGpaChanged,
+                            onFinalTermChanged = onboardingViewModel::onFinalTermChanged,
+                            onRunAnalysis = onboardingViewModel::runAnalysis,
+                            onFinish = onboardingViewModel::finishAndEnterApp
+                        )
+                    } else if (onboardingState.gateState == OnboardingGateState.COMPLETED) {
+                        UniMateNavHost(
+                            shellState = shellState,
+                            onSelectLanguage = appShellViewModel::setLanguage,
+                            onSelectCalendarType = appShellViewModel::setCalendarType,
+                            onSelectThemeMode = appShellViewModel::setThemeMode
+                        )
+                    }
                 }
             }
         }

@@ -16,11 +16,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -52,9 +59,13 @@ fun CircularProgressRing(
     modifier: Modifier = Modifier
 ) {
     val clampedTarget = progress.coerceIn(0f, 1f)
+    var launchTarget by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(clampedTarget) {
+        launchTarget = clampedTarget
+    }
     val animatedProgress by animateFloatAsState(
-        targetValue = clampedTarget,
-        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+        targetValue = launchTarget,
+        animationSpec = tween(durationMillis = 780, easing = UniMateMotion.DecelEasing),
         label = "ring_progress"
     )
 
@@ -67,6 +78,8 @@ fun CircularProgressRing(
             val inset = strokePx / 2f
             val arcSize = Size(size.width - strokePx, size.height - strokePx)
             val topLeft = Offset(inset, inset)
+            val radius = (size.width - strokePx) / 2f
+            val center = Offset(size.width / 2f, size.height / 2f)
 
             drawArc(
                 color = trackColor,
@@ -79,20 +92,42 @@ fun CircularProgressRing(
             )
 
             if (animatedProgress > 0.005f) {
+                val sweep = animatedProgress * 360f
+                // Refined architectural outer sheen instead of heavy neon glow
+                drawArc(
+                    color = accentColor.copy(alpha = 0.11f),
+                    startAngle = -90f,
+                    sweepAngle = sweep,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokePx * 1.45f, cap = StrokeCap.Round)
+                )
                 drawArc(
                     brush = Brush.sweepGradient(
                         colors = listOf(
                             accentColor.copy(alpha = 0.72f),
                             accentColor,
-                            accentColor
+                            accentColor.copy(alpha = 0.96f)
                         )
                     ),
                     startAngle = -90f,
-                    sweepAngle = animatedProgress * 360f,
+                    sweepAngle = sweep,
                     useCenter = false,
                     topLeft = topLeft,
                     size = arcSize,
                     style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                )
+                // Crisp tip highlight anchoring the arc head
+                val tipRad = (-90f + sweep) * (PI / 180.0)
+                val tip = Offset(
+                    x = center.x + (radius * cos(tipRad)).toFloat(),
+                    y = center.y + (radius * sin(tipRad)).toFloat()
+                )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.85f),
+                    radius = strokePx * 0.28f,
+                    center = tip
                 )
             }
         }

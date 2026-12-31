@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/unimate_launcher_icon"
+        android:drawable="@drawable/ic_launcher_u_art"
         android:gravity="center" />
 </layer-list>

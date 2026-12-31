@@ -18,11 +18,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoGraph
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
@@ -37,6 +35,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -50,10 +51,14 @@ import com.thepoo7an.unimate.R
 import com.thepoo7an.unimate.domain.model.AppLanguage
 import com.thepoo7an.unimate.domain.model.CourseStatus
 import com.thepoo7an.unimate.domain.model.RepeatedCoursePolicy
+import com.thepoo7an.unimate.presentation.components.LocalScaffoldContentPadding
+import com.thepoo7an.unimate.presentation.components.ObsidianGlassCard
+import com.thepoo7an.unimate.presentation.components.TintedIconBadge
 import com.thepoo7an.unimate.presentation.components.UniMateEmptyStateCard
 import com.thepoo7an.unimate.presentation.navigation.AppShellUiState
 import com.thepoo7an.unimate.presentation.util.PersianDigits
 import kotlin.math.abs
+import com.thepoo7an.unimate.presentation.theme.UniMateIcons
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -64,8 +69,18 @@ fun GpaScreen(
     viewModel: GpaViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var showSurvivalDialog by remember { mutableStateOf(false) }
     val rules = state.gradingRules
     val placeholder = stringResource(R.string.gpa_value_placeholder)
+
+    if (showSurvivalDialog) {
+        FinalExamSurvivalDialog(
+            language = shellState.language,
+            passingGrade = rules.passingGrade,
+            maxGrade = rules.maxGrade,
+            onDismiss = { showSurvivalDialog = false }
+        )
+    }
 
     val semesterGpaText = state.officialSemester.gpa?.let {
         PersianDigits.formatDecimal(it, 2, shellState.language)
@@ -85,9 +100,15 @@ fun GpaScreen(
         state.officialSemester.isProbation
     }
 
+    val scaffoldPadding = LocalScaffoldContentPadding.current
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = scaffoldPadding.calculateTopPadding() + 12.dp,
+            bottom = scaffoldPadding.calculateBottomPadding() + 12.dp
+        ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -163,6 +184,58 @@ fun GpaScreen(
             }
         }
 
+        item(key = "final_exam_survival_entry") {
+            ObsidianGlassCard(
+                onClick = { showSurvivalDialog = true },
+                accentBorder = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+                    .testTag("gpa_open_survival_calc_card")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    TintedIconBadge(
+                        icon = UniMateIcons.Outlined.Calculate,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.survival_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = stringResource(R.string.survival_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = stringResource(R.string.survival_short_label),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+        }
+
         if (showProbationWarning && activeSemesterGpa != null) {
             item {
                 Card(
@@ -182,7 +255,7 @@ fun GpaScreen(
                         verticalAlignment = Alignment.Top
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.WarningAmber,
+                            imageVector = UniMateIcons.Outlined.WarningAmber,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onErrorContainer
                         )
@@ -256,7 +329,7 @@ fun GpaScreen(
         if (state.semesterCourses.isEmpty()) {
             item {
                 UniMateEmptyStateCard(
-                    icon = Icons.Outlined.AutoGraph,
+                    icon = UniMateIcons.Outlined.AutoGraph,
                     title = stringResource(R.string.gpa_empty_title),
                     description = stringResource(R.string.gpa_empty_desc),
                     actionLabel = stringResource(R.string.gpa_go_to_courses),
@@ -299,7 +372,7 @@ fun GpaScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.AutoGraph,
+                                    imageVector = UniMateIcons.Outlined.AutoGraph,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.primary
                                 )
@@ -442,11 +515,12 @@ fun GpaScreen(
                                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                                             ) {
-                                                if (isSimulated && item.hypotheticalGrade != null) {
+                                                val hypothetical = item.hypotheticalGrade
+                                                if (hypothetical != null) {
                                                     Text(
                                                         text = stringResource(
                                                             R.string.gpa_what_if_grade_value,
-                                                            PersianDigits.formatDecimal(item.hypotheticalGrade, 2, shellState.language),
+                                                            PersianDigits.formatDecimal(hypothetical, 2, shellState.language),
                                                             PersianDigits.formatNumber(rules.maxGrade, shellState.language)
                                                         ),
                                                         style = MaterialTheme.typography.labelMedium,

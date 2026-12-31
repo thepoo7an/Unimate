@@ -17,6 +17,10 @@ import com.thepoo7an.unimate.domain.usecase.GradingRuleValidationError
 import com.thepoo7an.unimate.domain.usecase.GradingRuleValidationResult
 import com.thepoo7an.unimate.domain.usecase.ShouldShowBackupReminder
 import com.thepoo7an.unimate.domain.usecase.ValidateGradingRulesUseCase
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import com.thepoo7an.unimate.data.preferences.DegreeRoadmapStore
 import com.thepoo7an.unimate.presentation.calendar.CalendarSection
 import com.thepoo7an.unimate.presentation.calendar.CalendarTasksViewModel
 import com.thepoo7an.unimate.presentation.courses.CourseFilter
@@ -45,6 +49,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppShellViewModelTest {
@@ -324,6 +330,17 @@ class AppShellViewModelTest {
         val taskRepo = FakeTaskRepository()
         val settingsRepo = FakeSettingsRepository()
 
+        val inMemoryDataStore = object : DataStore<Preferences> {
+            private val state = MutableStateFlow(emptyPreferences())
+            override val data: Flow<Preferences> = state
+            override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
+                val updated = transform(state.value)
+                state.value = updated
+                return updated
+            }
+        }
+        val roadmapStore = DegreeRoadmapStore(inMemoryDataStore)
+
         val dashboardVm = DashboardViewModel(
             semesterRepository = semesterRepo,
             courseRepository = courseRepo,
@@ -332,6 +349,7 @@ class AppShellViewModelTest {
             taskRepository = taskRepo,
             reminderScheduler = FakeTaskReminderScheduler(),
             settingsRepository = settingsRepo,
+            degreeRoadmapStore = roadmapStore,
             shouldShowBackupReminder = ShouldShowBackupReminder(),
             computeSemesterIntelligence = ComputeSemesterIntelligenceUseCase()
         )

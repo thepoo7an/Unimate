@@ -19,11 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
@@ -68,6 +64,7 @@ import com.thepoo7an.unimate.presentation.util.PersianDigits
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZoneOffset
+import com.thepoo7an.unimate.presentation.theme.UniMateIcons
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -265,7 +262,7 @@ fun AssessmentEditorDialog(
                         .testTag("exam_date_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.CalendarMonth,
+                        imageVector = UniMateIcons.Outlined.CalendarMonth,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -285,7 +282,7 @@ fun AssessmentEditorDialog(
                         .testTag("exam_time_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.Schedule,
+                        imageVector = UniMateIcons.Outlined.Schedule,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -543,7 +540,7 @@ fun StudyNoteEditorDialog(
                             .testTag("note_attach_file_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.AttachFile,
+                            imageVector = UniMateIcons.Outlined.AttachFile,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
@@ -867,7 +864,7 @@ fun TaskEditorDialog(
                             .testTag("task_date_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.CalendarMonth,
+                            imageVector = UniMateIcons.Outlined.CalendarMonth,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
@@ -892,7 +889,7 @@ fun TaskEditorDialog(
                             .testTag("task_time_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Schedule,
+                            imageVector = UniMateIcons.Outlined.Schedule,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
@@ -910,7 +907,7 @@ fun TaskEditorDialog(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.NotificationsActive,
+                            imageVector = UniMateIcons.Outlined.NotificationsActive,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                             tint = MaterialTheme.colorScheme.primary

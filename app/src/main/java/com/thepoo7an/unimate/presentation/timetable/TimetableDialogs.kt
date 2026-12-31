@@ -13,9 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -51,6 +48,7 @@ import com.thepoo7an.unimate.domain.usecase.ConflictCheckResult
 import com.thepoo7an.unimate.presentation.navigation.AppShellUiState
 import com.thepoo7an.unimate.presentation.util.JalaliDateFormatter
 import com.thepoo7an.unimate.presentation.util.PersianDigits
+import com.thepoo7an.unimate.presentation.theme.UniMateIcons
 
 private enum class SessionTimeTarget {
     START,
@@ -240,7 +238,7 @@ fun ClassSessionEditorDialog(
                             .testTag("session_start_time_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Schedule,
+                            imageVector = UniMateIcons.Outlined.Schedule,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
@@ -261,7 +259,7 @@ fun ClassSessionEditorDialog(
                             .testTag("session_end_time_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Outlined.Schedule,
+                            imageVector = UniMateIcons.Outlined.Schedule,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp)
                         )
@@ -341,7 +339,7 @@ fun ClassSessionEditorDialog(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.WarningAmber,
+                                    imageVector = UniMateIcons.Outlined.WarningAmber,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onErrorContainer
                                 )

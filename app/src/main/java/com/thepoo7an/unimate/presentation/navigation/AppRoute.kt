@@ -2,21 +2,12 @@ package com.thepoo7an.unimate.presentation.navigation
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoGraph
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.AutoGraph
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.MenuBook
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.thepoo7an.unimate.R
 import kotlinx.serialization.Serializable
+import com.thepoo7an.unimate.presentation.theme.UniMateIcons
 
 sealed interface AppRoute {
     @Serializable
@@ -55,36 +46,36 @@ enum class TopLevelDestination(
     DASHBOARD(
         route = AppRoute.Dashboard,
         labelRes = R.string.nav_dashboard,
-        selectedIcon = Icons.Filled.Dashboard,
-        unselectedIcon = Icons.Outlined.Dashboard,
+        selectedIcon = UniMateIcons.Filled.Dashboard,
+        unselectedIcon = UniMateIcons.Outlined.Dashboard,
         testTag = "nav_item_dashboard"
     ),
     TIMETABLE(
         route = AppRoute.Timetable,
         labelRes = R.string.nav_timetable,
-        selectedIcon = Icons.Filled.Schedule,
-        unselectedIcon = Icons.Outlined.Schedule,
+        selectedIcon = UniMateIcons.Filled.Schedule,
+        unselectedIcon = UniMateIcons.Outlined.Schedule,
         testTag = "nav_item_timetable"
     ),
     COURSES(
         route = AppRoute.Courses,
         labelRes = R.string.nav_courses,
-        selectedIcon = Icons.Filled.MenuBook,
-        unselectedIcon = Icons.Outlined.MenuBook,
+        selectedIcon = UniMateIcons.Filled.MenuBook,
+        unselectedIcon = UniMateIcons.Outlined.MenuBook,
         testTag = "nav_item_courses"
     ),
     GPA(
         route = AppRoute.Gpa,
         labelRes = R.string.nav_gpa,
-        selectedIcon = Icons.Filled.AutoGraph,
-        unselectedIcon = Icons.Outlined.AutoGraph,
+        selectedIcon = UniMateIcons.Filled.AutoGraph,
+        unselectedIcon = UniMateIcons.Outlined.AutoGraph,
         testTag = "nav_item_gpa"
     ),
     CALENDAR_TASKS(
         route = AppRoute.CalendarTasks,
         labelRes = R.string.nav_calendar_tasks,
-        selectedIcon = Icons.Filled.CalendarMonth,
-        unselectedIcon = Icons.Outlined.CalendarMonth,
+        selectedIcon = UniMateIcons.Filled.CalendarMonth,
+        unselectedIcon = UniMateIcons.Outlined.CalendarMonth,
         testTag = "nav_item_calendar_tasks"
     ),
     SETTINGS(

@@ -22,15 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoGraph
-import androidx.compose.material.icons.outlined.Backup
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.EventAvailable
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -62,20 +53,35 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.thepoo7an.unimate.R
 import com.thepoo7an.unimate.domain.model.WeekType
+import com.thepoo7an.unimate.presentation.components.AnimatedPulseDot
 import com.thepoo7an.unimate.presentation.components.CircularProgressRing
+import com.thepoo7an.unimate.presentation.components.LocalScaffoldContentPadding
+import com.thepoo7an.unimate.presentation.components.ObsidianGlassCard
 import com.thepoo7an.unimate.presentation.components.TintedIconBadge
+import com.thepoo7an.unimate.presentation.components.staggeredEntrance
 import com.thepoo7an.unimate.presentation.navigation.AppRoute
 import com.thepoo7an.unimate.presentation.navigation.AppShellUiState
 import com.thepoo7an.unimate.presentation.theme.CourseAccentColors
 import com.thepoo7an.unimate.presentation.util.JalaliDateFormatter
 import com.thepoo7an.unimate.presentation.util.PersianDigits
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.QrCode2
-import androidx.compose.material.icons.outlined.School
+import androidx.compose.runtime.LaunchedEffect
+import com.thepoo7an.unimate.domain.planning.FocusBalanceBuilder
+import com.thepoo7an.unimate.domain.planning.StudyBadgeKind
+import com.thepoo7an.unimate.domain.planning.StudyStreakCalculator
+import com.thepoo7an.unimate.domain.planning.TermLoadLevel
+import com.thepoo7an.unimate.presentation.exams.ExamSurvivalDialog
+import com.thepoo7an.unimate.presentation.focus.FocusTimerViewModel
+import com.thepoo7an.unimate.presentation.gpa.FinalExamSurvivalDialog
+import com.thepoo7an.unimate.presentation.planner.NextTermPlannerDialog
+import com.thepoo7an.unimate.presentation.profile.StudentAvatarBadge
+import com.thepoo7an.unimate.presentation.profile.StudentProfileEditDialog
+import com.thepoo7an.unimate.presentation.profile.StudentProfileViewModel
 import com.thepoo7an.unimate.presentation.share.ScheduleShareDialog
+import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
+import com.thepoo7an.unimate.presentation.theme.UniMateIcons
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -86,7 +92,30 @@ fun DashboardScreen(
     viewModel: DashboardViewModel = hiltViewModel()
 ) {
     val dashboardState by viewModel.uiState.collectAsStateWithLifecycle()
+    val profileViewModel: StudentProfileViewModel = hiltViewModel()
+    val profileState by profileViewModel.uiState.collectAsStateWithLifecycle()
+    var showProfileDialog by remember { mutableStateOf(false) }
+    val focusViewModel: FocusTimerViewModel = hiltViewModel()
+    val focusState by focusViewModel.uiState.collectAsStateWithLifecycle()
+    val focusBalance = remember(focusState.courses, focusState.summary) {
+        FocusBalanceBuilder.build(focusState.courses, focusState.summary)
+    }
     var showShareDialog by remember { mutableStateOf(false) }
+    var showSurvivalDialog by remember { mutableStateOf(false) }
+    var survivalCourseId by remember { mutableStateOf<String?>(null) }
+    var showExamModeDialog by remember { mutableStateOf(false) }
+    var showNextTermDialog by remember { mutableStateOf(false) }
+    var nowMinutes by remember {
+        val now = LocalTime.now()
+        mutableStateOf(now.hour * 60 + now.minute)
+    }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000L)
+            val now = LocalTime.now()
+            nowMinutes = now.hour * 60 + now.minute
+        }
+    }
     val greetingRes = remember {
         when (LocalTime.now().hour) {
             in 5..11 -> R.string.dashboard_greeting_morning
@@ -102,10 +131,70 @@ fun DashboardScreen(
             onDismiss = { showShareDialog = false }
         )
     }
+    if (showProfileDialog) {
+        StudentProfileEditDialog(
+            initialProfile = profileState.profile,
+            majors = profileState.majors,
+            language = shellState.language,
+            isSaving = profileState.isSaving,
+            onDismiss = { showProfileDialog = false },
+            onSave = { fullName, universityName, studentId, entryYear, degreeLevel, majorId, customMajor, currentTerm ->
+                profileViewModel.saveProfile(
+                    fullName = fullName,
+                    universityName = universityName,
+                    studentId = studentId,
+                    entryYear = entryYear,
+                    degreeLevel = degreeLevel,
+                    selectedMajorId = majorId,
+                    customMajorName = customMajor,
+                    currentTerm = currentTerm,
+                    language = shellState.language,
+                    onSaved = { showProfileDialog = false }
+                )
+            }
+        )
+    }
+    if (showSurvivalDialog) {
+        FinalExamSurvivalDialog(
+            language = shellState.language,
+            passingGrade = shellState.gradingRules.passingGrade,
+            maxGrade = shellState.gradingRules.maxGrade,
+            initialCourseId = survivalCourseId,
+            onDismiss = {
+                showSurvivalDialog = false
+                survivalCourseId = null
+            }
+        )
+    }
+    if (showExamModeDialog) {
+        ExamSurvivalDialog(
+            language = shellState.language,
+            calendarType = shellState.calendarType,
+            onDismiss = { showExamModeDialog = false },
+            onOpenSurvivalCalc = { courseId ->
+                showExamModeDialog = false
+                survivalCourseId = courseId
+                showSurvivalDialog = true
+            }
+        )
+    }
+    if (showNextTermDialog) {
+        NextTermPlannerDialog(
+            language = shellState.language,
+            onDismiss = { showNextTermDialog = false },
+            onOpenMajorCatalog = { onNavigate(AppRoute.DegreeRoadmap) }
+        )
+    }
 
+    val scaffoldPadding = LocalScaffoldContentPadding.current
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            end = 16.dp,
+            top = scaffoldPadding.calculateTopPadding() + 12.dp,
+            bottom = scaffoldPadding.calculateBottomPadding() + 12.dp
+        ),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -135,7 +224,7 @@ fun DashboardScreen(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 TintedIconBadge(
-                                    icon = Icons.Outlined.Backup,
+                                    icon = UniMateIcons.Outlined.Backup,
                                     tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                     containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.25f)
                                 )
@@ -196,16 +285,13 @@ fun DashboardScreen(
             val weekNum = dashboardState.intelligence.academicWeekNumber
             val weekParity = dashboardState.intelligence.academicWeekParity
 
-            OutlinedCard(
+            ObsidianGlassCard(
                 onClick = { onNavigate(AppRoute.Courses) },
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.outlinedCardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                ),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                accentBorder = MaterialTheme.colorScheme.tertiary,
                 modifier = Modifier
                     .widthIn(max = 720.dp)
                     .fillMaxWidth()
+                    .staggeredEntrance(0)
                     .testTag("dashboard_greeting_card")
             ) {
                 Row(
@@ -225,6 +311,19 @@ fun DashboardScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            Surface(
+                                onClick = { showProfileDialog = true },
+                                shape = CircleShape,
+                                color = Color.Transparent,
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("dashboard_profile_avatar_button")
+                            ) {
+                                StudentAvatarBadge(
+                                    initial = dashboardState.studentProfile.avatarInitial,
+                                    sizeDp = 32
+                                )
+                            }
                             Surface(
                                 shape = MaterialTheme.shapes.extraSmall,
                                 color = MaterialTheme.colorScheme.tertiaryContainer
@@ -259,17 +358,30 @@ fun DashboardScreen(
                             }
                         }
 
+                        val greetingBase = stringResource(greetingRes)
+                        val studentFirstName = dashboardState.studentProfile.fullName
+                            .trim()
+                            .substringBefore(" ")
+                            .takeIf { it.isNotBlank() }
                         Text(
-                            text = stringResource(greetingRes),
+                            text = if (studentFirstName != null) {
+                                stringResource(R.string.dashboard_greeting_with_name, greetingBase, studentFirstName)
+                            } else {
+                                greetingBase
+                            },
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
 
+                        val profileMajorLabel = profileState.displayMajorName(shellState.language)
+                        val semesterLine = dashboardState.activeSemesterTitle?.let {
+                            PersianDigits.format(it, shellState.language)
+                        } ?: stringResource(R.string.dashboard_semester_none_info)
                         Text(
-                            text = dashboardState.activeSemesterTitle?.let {
-                                PersianDigits.format(it, shellState.language)
-                            } ?: stringResource(R.string.dashboard_semester_none_info),
+                            text = if (profileMajorLabel != null) "$profileMajorLabel • $semesterLine" else semesterLine,
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.primary,
@@ -342,11 +454,12 @@ fun DashboardScreen(
             Row(
                 modifier = Modifier
                     .widthIn(max = 720.dp)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .staggeredEntrance(1),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 SmartToolChipCard(
-                    icon = Icons.Outlined.AutoAwesome,
+                    icon = UniMateIcons.Outlined.AutoAwesome,
                     label = stringResource(R.string.builder_short_label),
                     tint = MaterialTheme.colorScheme.primary,
                     onClick = { onNavigate(AppRoute.ScheduleBuilder) },
@@ -355,7 +468,7 @@ fun DashboardScreen(
                         .testTag("dashboard_tool_builder")
                 )
                 SmartToolChipCard(
-                    icon = Icons.Outlined.School,
+                    icon = UniMateIcons.Outlined.School,
                     label = stringResource(R.string.roadmap_short_label),
                     tint = MaterialTheme.colorScheme.tertiary,
                     onClick = { onNavigate(AppRoute.DegreeRoadmap) },
@@ -364,7 +477,7 @@ fun DashboardScreen(
                         .testTag("dashboard_tool_roadmap")
                 )
                 SmartToolChipCard(
-                    icon = Icons.Outlined.QrCode2,
+                    icon = UniMateIcons.Outlined.QrCode2,
                     label = stringResource(R.string.qr_short_label),
                     tint = MaterialTheme.colorScheme.secondary,
                     onClick = { showShareDialog = true },
@@ -380,10 +493,20 @@ fun DashboardScreen(
             Card(
                 shape = MaterialTheme.shapes.large,
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                border = BorderStroke(
+                    1.dp,
+                    Brush.linearGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.48f),
+                            MaterialTheme.colorScheme.secondary.copy(alpha = 0.28f),
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.20f)
+                        )
+                    )
+                ),
                 modifier = Modifier
                     .widthIn(max = 720.dp)
                     .fillMaxWidth()
+                    .staggeredEntrance(2)
                     .testTag("dashboard_upcoming_hero_card")
             ) {
                 Box(
@@ -398,6 +521,22 @@ fun DashboardScreen(
                             )
                         )
                 ) {
+                    // Subtle machined glass specular rim along the top edge
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .align(Alignment.TopCenter)
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.24f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
                     Column(
                         modifier = Modifier.padding(20.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -412,7 +551,7 @@ fun DashboardScreen(
                                 modifier = Modifier.size(40.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Outlined.EventAvailable,
+                                    imageVector = UniMateIcons.Outlined.EventAvailable,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onPrimary,
                                     modifier = Modifier.padding(8.dp)
@@ -422,8 +561,15 @@ fun DashboardScreen(
                                 text = stringResource(R.string.dashboard_upcoming_title),
                                 style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.weight(1f, fill = false)
                             )
+                            if (dashboardState.upcomingExams.isNotEmpty() || dashboardState.upcomingTasks.isNotEmpty()) {
+                                AnimatedPulseDot(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    dotSize = 6.dp
+                                )
+                            }
                         }
 
                         if (dashboardState.upcomingExams.isEmpty() && dashboardState.upcomingTasks.isEmpty()) {
@@ -605,7 +751,7 @@ fun DashboardScreen(
                                 .testTag("dashboard_open_calendar_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.CalendarMonth,
+                                imageVector = UniMateIcons.Outlined.CalendarMonth,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -617,7 +763,211 @@ fun DashboardScreen(
             }
         }
 
-        // 1b. Smart Academic Timeline (Next 7 Days)
+        // 1b. Power Tools Row: #3 Final Calc, #4 Exam Mode, #5 Next Term Planner
+        item(key = "power_tools_row") {
+            Row(
+                modifier = Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxWidth()
+                    .staggeredEntrance(3),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SmartToolChipCard(
+                    icon = UniMateIcons.Outlined.Calculate,
+                    label = stringResource(R.string.survival_short_label),
+                    tint = MaterialTheme.colorScheme.primary,
+                    onClick = {
+                        survivalCourseId = null
+                        showSurvivalDialog = true
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("dashboard_tool_survival_calc")
+                )
+                SmartToolChipCard(
+                    icon = UniMateIcons.Outlined.Bolt,
+                    label = stringResource(R.string.cram_short_label),
+                    tint = MaterialTheme.colorScheme.secondary,
+                    onClick = { showExamModeDialog = true },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("dashboard_tool_exam_mode")
+                )
+                SmartToolChipCard(
+                    icon = UniMateIcons.AutoMirrored.Outlined.PlaylistAddCheck,
+                    label = stringResource(R.string.planner_short_label),
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    onClick = { showNextTermDialog = true },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("dashboard_tool_next_term")
+                )
+            }
+        }
+
+        val plan = dashboardState.planSnapshot
+        if (plan != null) {
+            item(key = "personalized_plan_summary") {
+                val loadRes = when (plan.loadLevel) {
+                    TermLoadLevel.LIGHT -> R.string.full_onboard_load_light
+                    TermLoadLevel.BALANCED -> R.string.full_onboard_load_balanced
+                    TermLoadLevel.HEAVY -> R.string.full_onboard_load_heavy
+                    TermLoadLevel.INTENSE -> R.string.full_onboard_load_intense
+                }
+                ObsidianGlassCard(
+                    onClick = { onNavigate(AppRoute.DegreeRoadmap) },
+                    accentBorder = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier
+                        .widthIn(max = 720.dp)
+                        .fillMaxWidth()
+                        .staggeredEntrance(4)
+                        .testTag("dashboard_personalized_plan_card")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            TintedIconBadge(
+                                icon = UniMateIcons.Outlined.AutoAwesome,
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                badgeSize = 34,
+                                iconSize = 18
+                            )
+                            Text(
+                                text = stringResource(R.string.dashboard_plan_summary_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(
+                                shape = MaterialTheme.shapes.extraSmall,
+                                color = MaterialTheme.colorScheme.tertiaryContainer
+                            ) {
+                                Text(
+                                    text = stringResource(loadRes),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = stringResource(
+                                R.string.dashboard_plan_summary_body,
+                                PersianDigits.formatNumber(plan.dailyPomodoros, shellState.language),
+                                PersianDigits.formatNumber(plan.weeklyStudyHours, shellState.language),
+                                PersianDigits.formatNumber(plan.estimatedSemestersLeft, shellState.language)
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        // Study Streak & Milestone Badges Card
+        item(key = "study_streak_badges") {
+            val streak = remember(focusState.sessions, dashboardState.activeCourseCount) {
+                StudyStreakCalculator.compute(
+                    sessions = focusState.sessions,
+                    activeCourseCount = dashboardState.activeCourseCount,
+                    nowMillis = System.currentTimeMillis()
+                )
+            }
+            ObsidianGlassCard(
+                accentBorder = if (streak.currentStreakDays > 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.secondary,
+                modifier = Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxWidth()
+                    .staggeredEntrance(5)
+                    .testTag("dashboard_study_streak_card")
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        TintedIconBadge(
+                            icon = UniMateIcons.Outlined.Bolt,
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            badgeSize = 36,
+                            iconSize = 19
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(
+                                    R.string.streak_card_title,
+                                    PersianDigits.formatNumber(streak.currentStreakDays, shellState.language)
+                                ),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.streak_card_meta,
+                                    PersianDigits.formatNumber(streak.longestStreakDays, shellState.language),
+                                    PersianDigits.formatNumber(streak.totalMinutes, shellState.language)
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    if (streak.earnedBadges.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            streak.earnedBadges.forEach { badge ->
+                                val badgeRes = when (badge) {
+                                    StudyBadgeKind.FIRST_FOCUS -> R.string.streak_badge_first_focus
+                                    StudyBadgeKind.STREAK_3_DAYS -> R.string.streak_badge_3_days
+                                    StudyBadgeKind.STREAK_7_DAYS -> R.string.streak_badge_7_days
+                                    StudyBadgeKind.TEN_SESSIONS -> R.string.streak_badge_10_sessions
+                                    StudyBadgeKind.FIFTY_MINUTES -> R.string.streak_badge_50_min
+                                    StudyBadgeKind.ACTIVE_TERM -> R.string.streak_badge_active_term
+                                }
+                                Surface(
+                                    shape = MaterialTheme.shapes.small,
+                                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f)
+                                ) {
+                                    Text(
+                                        text = stringResource(badgeRes),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        Text(
+                            text = stringResource(R.string.streak_empty_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        // 1c. Smart Academic Timeline (Next 7 Days)
         item(key = "smart_timeline") {
             SmartTimelineCard(
                 items = dashboardState.intelligence.smartTimeline,
@@ -655,7 +1005,7 @@ fun DashboardScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             TintedIconBadge(
-                                icon = Icons.Outlined.Schedule,
+                                icon = UniMateIcons.Outlined.Schedule,
                                 tint = MaterialTheme.colorScheme.tertiary
                             )
                             Text(
@@ -684,6 +1034,10 @@ fun DashboardScreen(
                         )
                     } else {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val highlightedSessionId = dashboardState.todayClasses.firstOrNull {
+                                nowMinutes < it.session.endTime
+                            }?.session?.id
+
                             dashboardState.todayClasses.forEach { preview ->
                                 val dotColor = CourseAccentColors.accentFor(
                                     key = preview.course.id,
@@ -702,58 +1056,233 @@ fun DashboardScreen(
                                     WeekType.ODD -> stringResource(R.string.parity_odd)
                                     WeekType.EVEN -> stringResource(R.string.parity_even)
                                 }
+                                val isHighlighted = preview.session.id == highlightedSessionId
+                                val isOngoing = isHighlighted &&
+                                    nowMinutes >= preview.session.startTime &&
+                                    nowMinutes < preview.session.endTime
+                                val minsUntil = (preview.session.startTime - nowMinutes).coerceAtLeast(0)
+                                val countdownLabel = when {
+                                    isOngoing -> stringResource(R.string.dashboard_class_ongoing)
+                                    isHighlighted && minsUntil in 1..119 -> stringResource(
+                                        R.string.dashboard_class_starts_in_min,
+                                        PersianDigits.formatNumber(minsUntil, shellState.language)
+                                    )
+                                    isHighlighted && minsUntil >= 120 -> stringResource(
+                                        R.string.dashboard_class_starts_in_hr,
+                                        PersianDigits.formatNumber((minsUntil + 30) / 60, shellState.language)
+                                    )
+                                    else -> null
+                                }
+
                                 Surface(
                                     shape = MaterialTheme.shapes.medium,
-                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)),
+                                    color = if (isHighlighted) {
+                                        dotColor.copy(alpha = 0.08f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerLow
+                                    },
+                                    border = BorderStroke(
+                                        width = if (isHighlighted) 1.dp else 1.dp,
+                                        color = if (isHighlighted) {
+                                            dotColor.copy(alpha = 0.55f)
+                                        } else {
+                                            MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                                        }
+                                    ),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Row(
+                                    Column(
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(10.dp)
-                                                .clip(CircleShape)
-                                                .background(dotColor)
-                                        )
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Text(
-                                                text = PersianDigits.format(preview.course.name, shellState.language),
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onSurface
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(10.dp)
+                                                    .clip(CircleShape)
+                                                    .background(dotColor)
                                             )
-                                            val locPart = if (preview.session.location.isNotBlank()) {
-                                                " • ${PersianDigits.format(preview.session.location, shellState.language)}"
-                                            } else {
-                                                ""
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                            ) {
+                                                Text(
+                                                    text = PersianDigits.format(preview.course.name, shellState.language),
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                val locPart = if (preview.session.location.isNotBlank()) {
+                                                    " • ${PersianDigits.format(preview.session.location, shellState.language)}"
+                                                } else {
+                                                    ""
+                                                }
+                                                Text(
+                                                    text = "$parityText$locPart",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
                                             }
-                                            Text(
-                                                text = "$parityText$locPart",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
+                                            Surface(
+                                                shape = MaterialTheme.shapes.small,
+                                                color = dotColor.copy(alpha = 0.14f)
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.timetable_session_time_range, startStr, endStr),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = dotColor,
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                                )
+                                            }
                                         }
-                                        Surface(
-                                            shape = MaterialTheme.shapes.small,
-                                            color = dotColor.copy(alpha = 0.14f)
-                                        ) {
-                                            Text(
-                                                text = stringResource(R.string.timetable_session_time_range, startStr, endStr),
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = dotColor,
-                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                                            )
+                                        if (countdownLabel != null) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Surface(
+                                                    shape = MaterialTheme.shapes.extraSmall,
+                                                    color = if (isOngoing) {
+                                                        MaterialTheme.colorScheme.tertiaryContainer
+                                                    } else {
+                                                        MaterialTheme.colorScheme.primaryContainer
+                                                    }
+                                                ) {
+                                                    Text(
+                                                        text = countdownLabel,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = if (isOngoing) {
+                                                            MaterialTheme.colorScheme.onTertiaryContainer
+                                                        } else {
+                                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                                        },
+                                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                                    )
+                                                }
+                                                TextButton(
+                                                    onClick = { onNavigate(AppRoute.CalendarTasks) },
+                                                    modifier = Modifier
+                                                        .minimumInteractiveComponentSize()
+                                                        .testTag("dashboard_next_class_notes_button")
+                                                ) {
+                                                    Icon(
+                                                        imageVector = UniMateIcons.Outlined.Description,
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.size(4.dp))
+                                                    Text(text = stringResource(R.string.dashboard_class_notes_cta))
+                                                }
+                                            }
                                         }
                                     }
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2b. Study Focus Balance vs Course Credits (Last 7 Days)
+        if (focusState.courses.isNotEmpty()) {
+            item(key = "focus_balance_card") {
+                OutlinedCard(
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.outlinedCardColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .widthIn(max = 720.dp)
+                        .fillMaxWidth()
+                        .testTag("dashboard_focus_balance_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                TintedIconBadge(
+                                    icon = UniMateIcons.Outlined.Timer,
+                                    tint = MaterialTheme.colorScheme.secondary
+                                )
+                                Text(
+                                    text = stringResource(R.string.dashboard_focus_balance_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            TextButton(
+                                onClick = { onNavigate(AppRoute.CalendarTasks) },
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("dashboard_focus_balance_cta")
+                            ) {
+                                Text(text = stringResource(R.string.dashboard_focus_balance_cta))
+                            }
+                        }
+
+                        val top = focusBalance.topCourse
+                        val neglected = focusBalance.neglectedCourse
+                        if (top == null) {
+                            Text(
+                                text = stringResource(R.string.dashboard_focus_balance_empty),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.7f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.dashboard_focus_balance_top,
+                                        PersianDigits.format(top.courseName, shellState.language),
+                                        PersianDigits.formatNumber(top.weekMinutes, shellState.language)
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                )
+                            }
+                        }
+                        if (neglected != null && neglected.courseId != top?.courseId) {
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.dashboard_focus_balance_neglected,
+                                        PersianDigits.format(neglected.courseName, shellState.language),
+                                        PersianDigits.formatNumber(neglected.units, shellState.language)
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                                )
                             }
                         }
                     }
@@ -791,7 +1320,7 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     TintedIconBadge(
-                        icon = Icons.Outlined.School,
+                        icon = UniMateIcons.Outlined.School,
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -831,7 +1360,7 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     QuickActionTile(
-                        icon = Icons.AutoMirrored.Outlined.MenuBook,
+                        icon = UniMateIcons.AutoMirrored.Outlined.MenuBook,
                         label = stringResource(R.string.dashboard_action_courses),
                         accentColor = MaterialTheme.colorScheme.primary,
                         testTag = "quick_action_courses",
@@ -839,7 +1368,7 @@ fun DashboardScreen(
                         modifier = Modifier.weight(1f)
                     )
                     QuickActionTile(
-                        icon = Icons.Outlined.AutoGraph,
+                        icon = UniMateIcons.Outlined.AutoGraph,
                         label = stringResource(R.string.dashboard_action_gpa),
                         accentColor = MaterialTheme.colorScheme.tertiary,
                         testTag = "quick_action_gpa",
@@ -853,7 +1382,7 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     QuickActionTile(
-                        icon = Icons.Outlined.Schedule,
+                        icon = UniMateIcons.Outlined.Schedule,
                         label = stringResource(R.string.dashboard_action_timetable),
                         accentColor = MaterialTheme.colorScheme.secondary,
                         testTag = "quick_action_timetable",
@@ -861,7 +1390,7 @@ fun DashboardScreen(
                         modifier = Modifier.weight(1f)
                     )
                     QuickActionTile(
-                        icon = Icons.Outlined.Palette,
+                        icon = UniMateIcons.Outlined.Palette,
                         label = stringResource(R.string.dashboard_action_settings),
                         accentColor = CourseAccentColors.warningAccent(MaterialTheme.colorScheme),
                         testTag = "quick_action_settings",
@@ -885,13 +1414,10 @@ private fun QuickActionTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    OutlinedCard(
+    ObsidianGlassCard(
         onClick = onClick,
         shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.outlinedCardColors(
-            containerColor = MaterialTheme.colorScheme.surface
-        ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+        accentBorder = accentColor,
         modifier = modifier
             .minimumInteractiveComponentSize()
             .testTag(testTag)
@@ -929,13 +1455,10 @@ private fun SmartToolChipCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    OutlinedCard(
+    ObsidianGlassCard(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.outlinedCardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        border = BorderStroke(1.dp, tint.copy(alpha = 0.35f)),
+        accentBorder = tint,
         modifier = modifier.minimumInteractiveComponentSize()
     ) {
         Column(

@@ -18,7 +18,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
@@ -64,6 +63,7 @@ import com.thepoo7an.unimate.presentation.navigation.AppShellUiState
 import com.thepoo7an.unimate.presentation.util.JalaliDateFormatter
 import com.thepoo7an.unimate.presentation.util.PersianDigits
 import java.util.concurrent.TimeUnit
+import com.thepoo7an.unimate.presentation.theme.UniMateIcons
 
 private enum class SemesterDateTarget {
     START,
@@ -352,7 +352,7 @@ fun SemesterEditorDialog(
                         .testTag("semester_start_date_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.CalendarMonth,
+                        imageVector = UniMateIcons.Outlined.CalendarMonth,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -372,7 +372,7 @@ fun SemesterEditorDialog(
                         .testTag("semester_end_date_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Outlined.CalendarMonth,
+                        imageVector = UniMateIcons.Outlined.CalendarMonth,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )

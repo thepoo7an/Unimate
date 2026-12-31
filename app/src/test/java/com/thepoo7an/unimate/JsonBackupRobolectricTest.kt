@@ -13,9 +13,18 @@ import com.thepoo7an.unimate.data.local.entity.SemesterEntity
 import com.thepoo7an.unimate.data.local.entity.StudyNoteEntity
 import com.thepoo7an.unimate.data.local.entity.TaskEntity
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import com.thepoo7an.unimate.data.preferences.DegreeLevel
+import com.thepoo7an.unimate.data.preferences.DegreeRoadmapStore
+import com.thepoo7an.unimate.data.preferences.ExamSurvivalStore
 import com.thepoo7an.unimate.data.preferences.FocusSessionStore
+import com.thepoo7an.unimate.data.preferences.StudentProfile
 import com.thepoo7an.unimate.data.repository.BackupRepositoryImpl
+import com.thepoo7an.unimate.domain.planning.DegreeCategory
+import com.thepoo7an.unimate.domain.planning.DegreeRoadmapTargets
 import com.thepoo7an.unimate.domain.planning.FocusSession
+import com.thepoo7an.unimate.domain.planning.OnboardingPlanSnapshot
+import com.thepoo7an.unimate.domain.planning.PrerequisiteRule
+import com.thepoo7an.unimate.domain.planning.TermLoadLevel
 import com.thepoo7an.unimate.domain.model.AppLanguage
 import com.thepoo7an.unimate.domain.model.AssessmentType
 import com.thepoo7an.unimate.domain.model.AttendanceStatus
@@ -54,6 +63,8 @@ class JsonBackupRobolectricTest {
     private lateinit var settingsRepository: FakeSettingsRepository
     private lateinit var reminderScheduler: FakeTaskReminderScheduler
     private lateinit var focusSessionStore: FocusSessionStore
+    private lateinit var degreeRoadmapStore: DegreeRoadmapStore
+    private lateinit var examSurvivalStore: ExamSurvivalStore
     private lateinit var dataStoreFile: java.io.File
     private lateinit var backupRepository: BackupRepositoryImpl
 
@@ -70,13 +81,17 @@ class JsonBackupRobolectricTest {
             produceFile = { dataStoreFile }
         )
         focusSessionStore = FocusSessionStore(dataStore)
+        degreeRoadmapStore = DegreeRoadmapStore(dataStore)
+        examSurvivalStore = ExamSurvivalStore(dataStore)
         backupRepository = BackupRepositoryImpl(
             context = context,
             database = database,
             settingsRepository = settingsRepository,
             reminderScheduler = reminderScheduler,
             jsonBackupManager = JsonBackupManager(ValidateGradingRulesUseCase()),
-            focusSessionStore = focusSessionStore
+            focusSessionStore = focusSessionStore,
+            degreeRoadmapStore = degreeRoadmapStore,
+            examSurvivalStore = examSurvivalStore
         )
     }
 
@@ -216,6 +231,42 @@ class JsonBackupRobolectricTest {
         focusSessionStore.add(
             FocusSession(courseId = "course-1", minutes = 25, endedAtMillis = now + 2_000L)
         )
+        val savedProfile = StudentProfile(
+            fullName = "سارا احمدی",
+            universityName = "دانشگاه تهران",
+            studentId = "40212345",
+            entryYear = "1402",
+            degreeLevel = DegreeLevel.BACHELOR,
+            selectedMajorId = "ce",
+            currentTerm = 5
+        )
+        degreeRoadmapStore.saveStudentProfile(savedProfile)
+        degreeRoadmapStore.savePriorCumulativeGpa(16.75)
+        degreeRoadmapStore.setOnboardingCompleted(true)
+        degreeRoadmapStore.saveOnboardingPlanSnapshot(
+            OnboardingPlanSnapshot(
+                loadLevel = TermLoadLevel.BALANCED,
+                currentTermUnits = 18,
+                creditCeiling = 20,
+                weeklyStudyHours = 24,
+                dailyPomodoros = 4,
+                estimatedSemestersLeft = 4,
+                remainingUnits = 58
+            )
+        )
+        degreeRoadmapStore.saveTargets(
+            DegreeRoadmapTargets(
+                generalUnits = 22,
+                basicUnits = 20,
+                coreUnits = 60,
+                specializedUnits = 42
+            )
+        )
+        degreeRoadmapStore.setCourseCategory("course-1", DegreeCategory.CORE)
+        degreeRoadmapStore.savePrerequisites(
+            listOf(PrerequisiteRule(id = "pre-1", courseName = "OS", requiredCourseName = "DS"))
+        )
+        examSurvivalStore.addTopic("exam-1", "فصل اول: فرآیندها")
 
         val exportResult = backupRepository.exportToJson()
         assertTrue(exportResult is BackupExportResult.Success)
@@ -225,6 +276,8 @@ class JsonBackupRobolectricTest {
         assertEquals(1, exported.summary.courseCount)
         assertEquals(1, exported.summary.taskCount)
         assertEquals(1, exported.summary.focusSessionCount)
+        assertEquals(1, exported.summary.examTopicCount)
+        assertTrue(exported.summary.hasProfileBackup)
         assertTrue(!exported.json.contains("lastBackupExportAt"))
         assertTrue(!exported.json.contains("backupReminderSnoozedUntil"))
 
@@ -258,6 +311,14 @@ class JsonBackupRobolectricTest {
                 updatedAt = now
             )
         )
+        degreeRoadmapStore.saveStudentProfile(StudentProfile(fullName = "کاربر موقت"))
+        degreeRoadmapStore.savePriorCumulativeGpa(null)
+        degreeRoadmapStore.setOnboardingCompleted(false)
+        examSurvivalStore.replaceAll(emptyMap())
+        degreeRoadmapStore.saveStudentProfile(StudentProfile(fullName = "کاربر موقت"))
+        degreeRoadmapStore.savePriorCumulativeGpa(null)
+        degreeRoadmapStore.setOnboardingCompleted(false)
+        examSurvivalStore.replaceAll(emptyMap())
 
         val inspection = backupRepository.inspectBackupJson(exported.json)
         assertTrue(inspection is BackupInspectionResult.Valid)
@@ -285,6 +346,21 @@ class JsonBackupRobolectricTest {
         assertEquals(1, restoredFocus.size)
         assertEquals("course-1", restoredFocus.first().courseId)
         assertEquals(25, restoredFocus.first().minutes)
+
+        val restoredProfile = degreeRoadmapStore.studentProfile.first()
+        assertEquals("سارا احمدی", restoredProfile.fullName)
+        assertEquals("دانشگاه تهران", restoredProfile.universityName)
+        assertEquals("40212345", restoredProfile.studentId)
+        assertEquals("ce", restoredProfile.selectedMajorId)
+        assertEquals(5, restoredProfile.currentTerm)
+        assertEquals(16.75, degreeRoadmapStore.priorCumulativeGpa.first() ?: 0.0, 0.001)
+        assertTrue(degreeRoadmapStore.onboardingCompleted.first())
+        assertEquals(18, degreeRoadmapStore.onboardingPlanSnapshot.first()?.currentTermUnits)
+        assertEquals(DegreeCategory.CORE, degreeRoadmapStore.assignments.first()["course-1"])
+        assertEquals(1, degreeRoadmapStore.prerequisites.first().size)
+        val restoredTopics = examSurvivalStore.getAll()["exam-1"].orEmpty()
+        assertEquals(1, restoredTopics.size)
+        assertEquals("فصل اول: فرآیندها", restoredTopics.first().title)
 
         assertTrue(reminderScheduler.cancelledTaskIds.contains("stale-task"))
         assertTrue(reminderScheduler.scheduledTaskIds.contains("task-active"))
@@ -382,12 +458,24 @@ class JsonBackupRobolectricTest {
                 updatedAt = now
             )
         )
+        degreeRoadmapStore.saveStudentProfile(StudentProfile(fullName = "علی رضایی", currentTerm = 3))
         val exported = (backupRepository.exportToJson() as BackupExportResult.Success).json
-        val withoutFocus = exported.replace(Regex(""",\s*"focusSessions"\s*:\s*\[.*?]"""), "")
-        val inspection = backupRepository.inspectBackupJson(withoutFocus)
+        val jsonParser = kotlinx.serialization.json.Json
+        val rootObj = jsonParser.decodeFromString<kotlinx.serialization.json.JsonObject>(exported)
+        val withoutNewFields = jsonParser.encodeToString(
+            kotlinx.serialization.json.JsonObject.serializer(),
+            kotlinx.serialization.json.JsonObject(
+                rootObj.filterKeys {
+                    it != "focusSessions" && it != "roadmapState" && it != "examTopicsByExamId"
+                }
+            )
+        )
+        val inspection = backupRepository.inspectBackupJson(withoutNewFields)
         assertTrue(inspection is BackupInspectionResult.Valid)
-        val restore = backupRepository.restoreFromJson(withoutFocus)
+        val restore = backupRepository.restoreFromJson(withoutNewFields)
         assertTrue(restore is BackupOperationResult.Success)
         assertEquals(0, focusSessionStore.getAll().size)
+        // Legacy backups missing roadmapState keep existing local profile intact
+        assertEquals("علی رضایی", degreeRoadmapStore.studentProfile.first().fullName)
     }
 }
