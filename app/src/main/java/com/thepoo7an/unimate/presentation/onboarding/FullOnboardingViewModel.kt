@@ -4,6 +4,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.thepoo7an.unimate.data.ai.CourseCatalogMatcher
 import com.thepoo7an.unimate.data.ai.ExtractedCourseDto
 import com.thepoo7an.unimate.data.ai.ExtractedExamDto
 import com.thepoo7an.unimate.data.ai.ExtractedSchedulePayload
@@ -412,12 +413,11 @@ class FullOnboardingViewModel @Inject constructor(
 
             if (major != null) {
                 for (dto in allExtractedCourses) {
-                    val norm = GlobalSearch.normalize(dto.name)
-                    val matched = major.courses.firstOrNull {
-                        GlobalSearch.normalize(it.nameFa) == norm ||
-                            GlobalSearch.normalize(it.nameEn) == norm ||
-                            (dto.code.isNotBlank() && it.code.equals(dto.code, ignoreCase = true))
-                    }
+                    val matched = CourseCatalogMatcher.findBestMatch(
+                        rawName = dto.name,
+                        rawCode = dto.code,
+                        catalogCourses = major.courses
+                    )
                     if (matched != null) {
                         matchedCodes.add(matched.code)
                     } else {

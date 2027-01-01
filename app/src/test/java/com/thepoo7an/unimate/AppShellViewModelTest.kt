@@ -72,7 +72,7 @@ class AppShellViewModelTest {
 
     @Test
     fun `app shell defaults to persian jalali and system theme`() = runTest {
-        val vm = AppShellViewModel(FakeSettingsRepository(), fakeFormatter)
+        val vm = AppShellViewModel(FakeSettingsRepository(), fakeFormatter, FakeAppUpdateGateway(), FakeStudentNewsGateway())
         val job = backgroundScope.launch(testDispatcher) { vm.uiState.collect() }
 
         val state = vm.uiState.value
@@ -86,7 +86,7 @@ class AppShellViewModelTest {
     @Test
     fun `updating language calendar and theme persists through settings repository`() = runTest {
         val repo = FakeSettingsRepository()
-        val vm = AppShellViewModel(repo, fakeFormatter)
+        val vm = AppShellViewModel(repo, fakeFormatter, FakeAppUpdateGateway(), FakeStudentNewsGateway())
         val job = backgroundScope.launch(testDispatcher) { vm.uiState.collect() }
 
         vm.setLanguage(AppLanguage.ENGLISH)
@@ -125,6 +125,7 @@ class AppShellViewModelTest {
             semesterRepository = semesterRepo,
             courseRepository = courseRepo,
             classSessionRepository = sessionRepo,
+            assessmentRepository = FakeAssessmentRepository(),
             detectClassConflict = DetectClassConflictUseCase(),
             classScheduleSync = scheduleSync
         )
@@ -291,7 +292,8 @@ class AppShellViewModelTest {
             validateGradingRules = ValidateGradingRulesUseCase(),
             backupRepository = backupRepo,
             crashReportRepository = crashRepo,
-            classScheduleSync = scheduleSync
+            classScheduleSync = scheduleSync,
+            appUpdateRepository = FakeAppUpdateGateway()
         )
 
         assertTrue(vm.crashReportState.value.hasReports)
@@ -374,4 +376,33 @@ class AppShellViewModelTest {
 
         job.cancel()
     }
+}
+
+private class FakeAppUpdateGateway : com.thepoo7an.unimate.data.update.AppUpdateGateway {
+    override val state = MutableStateFlow<com.thepoo7an.unimate.data.update.ApkUpdateState>(
+        com.thepoo7an.unimate.data.update.ApkUpdateState.Idle
+    )
+    override val prefs: Flow<com.thepoo7an.unimate.data.update.AppUpdatePrefs> =
+        MutableStateFlow(com.thepoo7an.unimate.data.update.AppUpdatePrefs())
+    override suspend fun setOnlineUpdatesEnabled(enabled: Boolean) = Unit
+    override suspend fun dismissAnnouncement(id: String) = Unit
+    override suspend fun checkSilentlyIfDue() = Unit
+    override suspend fun checkForUpdatesAndSync(manual: Boolean) = Unit
+    override suspend fun downloadAndVerifyUpdate(update: com.thepoo7an.unimate.data.update.AvailableUpdate) = Unit
+    override fun launchInstaller(apkFile: java.io.File) = com.thepoo7an.unimate.data.update.InstallLaunchResult.Launched
+    override fun openReleasesPage(url: String) = Unit
+}
+
+private class FakeStudentNewsGateway : com.thepoo7an.unimate.data.news.StudentNewsGateway {
+    override val items = MutableStateFlow<List<com.thepoo7an.unimate.data.news.StudentNewsItem>>(emptyList())
+    override val lastUpdatedMillis = MutableStateFlow<Long?>(null)
+    override val bookmarkedIds = MutableStateFlow<Set<String>>(emptySet())
+    override val readIds = MutableStateFlow<Set<String>>(emptySet())
+    override val unreadCount: Flow<Int> = MutableStateFlow(0)
+    override suspend fun loadCached() = Unit
+    override suspend fun refreshIfStale() = Unit
+    override suspend fun refresh(manual: Boolean) = com.thepoo7an.unimate.data.news.NewsRefreshResult(true, 0)
+    override suspend fun toggleBookmark(itemId: String) = Unit
+    override suspend fun markAsRead(itemId: String) = Unit
+    override suspend fun markAllRead() = Unit
 }

@@ -9,6 +9,8 @@ plugins {
 
 // Baseline switch for measuring R8 savings: ./gradlew assembleRelease -Punimate.disableR8=true
 val disableR8 = (findProperty("unimate.disableR8") as String?) == "true"
+// Multi-ABI + Universal release APKs for GitHub Releases: ./gradlew assembleRelease -Punimate.abiSplits=true
+val enableAbiSplits = (findProperty("unimate.abiSplits") as String?) == "true"
 
 android {
   namespace = "com.thepoo7an.unimate"
@@ -18,8 +20,8 @@ android {
     applicationId = "com.thepoo7an.unimate"
     minSdk = 26
     targetSdk = 36
-    versionCode = 3
-    versionName = "1.2.0"
+    versionCode = 4
+    versionName = "1.3.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -45,9 +47,11 @@ android {
   buildTypes {
     release {
       isCrunchPngs = false
-      // Tesseract ships native code; 64-bit ARM only keeps the APK small.
-      // 32-bit (armeabi-v7a) and x86 phones are not supported by release builds.
-      ndk { abiFilters += listOf("arm64-v8a") }
+      if (!enableAbiSplits) {
+        // Default single-APK builds target 64-bit ARM to stay compact.
+        // Pass -Punimate.abiSplits=true to build arm64-v8a, armeabi-v7a, x86, x86_64, and universal APKs.
+        ndk { abiFilters += listOf("arm64-v8a") }
+      }
       // R8 shrinks and obfuscates code; resource shrinking removes unused resources.
       isMinifyEnabled = !disableR8
       isShrinkResources = !disableR8
@@ -80,6 +84,18 @@ android {
     density { enableSplit = true }
     // Keep all languages in the base bundle so in-app Persian/English switching always works.
     language { enableSplit = false }
+  }
+  splits {
+    abi {
+      isEnable = enableAbiSplits
+      reset()
+      include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+      isUniversalApk = true
+    }
+  }
+  androidResources {
+    // Keep OCR model uncompressed so AssetManager.openFd() can verify size on app updates.
+    noCompress += "traineddata"
   }
 }
 

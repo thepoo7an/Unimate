@@ -99,6 +99,9 @@ fun SettingsScreen(
     val backupState by settingsViewModel.backupState.collectAsStateWithLifecycle()
     val crashReportState by settingsViewModel.crashReportState.collectAsStateWithLifecycle()
     val automationState by settingsViewModel.automationState.collectAsStateWithLifecycle()
+    val updateState by settingsViewModel.updateState.collectAsStateWithLifecycle()
+    val updatePrefs by settingsViewModel.updatePrefs.collectAsStateWithLifecycle()
+    val installNoticeRes by settingsViewModel.installNoticeRes.collectAsStateWithLifecycle()
     val backupBringIntoViewRequester = remember { BringIntoViewRequester() }
     var showQrShareDialog by remember { mutableStateOf(false) }
 
@@ -798,6 +801,20 @@ fun SettingsScreen(
                 }
             }
         }
+
+        UpdatesSettingsCard(
+            updateState = updateState,
+            updatePrefs = updatePrefs,
+            installNoticeRes = installNoticeRes,
+            language = shellState.language,
+            calendarType = shellState.calendarType,
+            onToggleOnlineUpdates = settingsViewModel::setOnlineUpdatesEnabled,
+            onCheckNow = settingsViewModel::checkForUpdates,
+            onDownload = settingsViewModel::downloadUpdate,
+            onInstall = { _, file -> settingsViewModel.installUpdate(file) },
+            onOpenReleasesPage = settingsViewModel::openReleasesPage,
+            onDismissAnnouncement = settingsViewModel::dismissAnnouncement
+        )
 
         val shareSubject = stringResource(R.string.settings_error_report_share_subject)
         val shareChooserTitle = stringResource(R.string.settings_error_report_share_chooser)

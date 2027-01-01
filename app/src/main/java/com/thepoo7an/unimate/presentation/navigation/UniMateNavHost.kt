@@ -29,6 +29,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -39,8 +41,11 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -82,6 +87,10 @@ import com.thepoo7an.unimate.presentation.courses.CoursesScreen
 import com.thepoo7an.unimate.presentation.dashboard.DashboardScreen
 import com.thepoo7an.unimate.presentation.gpa.GpaScreen
 import com.thepoo7an.unimate.presentation.importer.PhotoImportScreen
+import com.thepoo7an.unimate.presentation.importer.SharedImportPayload
+import com.thepoo7an.unimate.presentation.news.StudentNewsScreen
+import com.thepoo7an.unimate.data.update.ApkUpdateState
+import com.thepoo7an.unimate.presentation.util.PersianDigits
 import com.thepoo7an.unimate.presentation.roadmap.DegreeRoadmapScreen
 import com.thepoo7an.unimate.presentation.search.GlobalSearchDialog
 import com.thepoo7an.unimate.presentation.search.destinationRoute
@@ -101,8 +110,20 @@ fun UniMateNavHost(
     onSelectCalendarType: (CalendarType) -> Unit,
     onSelectThemeMode: (ThemeMode) -> Unit,
     modifier: Modifier = Modifier,
+    updateState: ApkUpdateState = ApkUpdateState.Idle,
+    newsUnreadCount: Int = 0,
+    pendingShare: SharedImportPayload? = null,
+    onShareConsumed: () -> Unit = {},
     navController: NavHostController = rememberNavController()
 ) {
+    var dismissedUpdateVersion by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(pendingShare?.nonce) {
+        if (pendingShare != null && !pendingShare.isEmpty) {
+            navController.navigate(AppRoute.PhotoImport) {
+                launchSingleTop = true
+            }
+        }
+    }
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val isSettingsRoute = currentDestination.isRoute(AppRoute.Settings())
@@ -146,6 +167,7 @@ fun UniMateNavHost(
             currentDestination.isRoute(AppRoute.ScheduleBuilder) -> stringResource(R.string.builder_title)
             currentDestination.isRoute(AppRoute.DegreeRoadmap) -> stringResource(R.string.roadmap_title)
             currentDestination.isRoute(AppRoute.PhotoImport) -> stringResource(R.string.photo_import_title)
+            currentDestination.isRoute(AppRoute.StudentNews) -> stringResource(R.string.news_title)
             currentDestination.isRoute(AppRoute.Settings()) -> stringResource(R.string.settings_title)
             else -> stringResource(R.string.dashboard_title)
         }
@@ -174,10 +196,27 @@ fun UniMateNavHost(
                             selected = selected,
                             onClick = { navigateTopLevel(destination.route) },
                             icon = {
-                                Icon(
-                                    imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
-                                    contentDescription = stringResource(destination.labelRes)
-                                )
+                                val iconVector = if (selected) destination.selectedIcon else destination.unselectedIcon
+                                if (destination == TopLevelDestination.NEWS && newsUnreadCount > 0) {
+                                    BadgedBox(
+                                        badge = {
+                                            Badge {
+                                                val badgeText = if (newsUnreadCount > 99) "99+" else newsUnreadCount.toString()
+                                                Text(PersianDigits.format(badgeText, shellState.language))
+                                            }
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = iconVector,
+                                            contentDescription = stringResource(destination.labelRes)
+                                        )
+                                    }
+                                } else {
+                                    Icon(
+                                        imageVector = iconVector,
+                                        contentDescription = stringResource(destination.labelRes)
+                                    )
+                                }
                             },
                             label = {
                                 Text(
@@ -207,22 +246,66 @@ fun UniMateNavHost(
                 containerColor = Color.Transparent,
                 contentWindowInsets = WindowInsets.safeDrawing,
                 topBar = {
-                    UniMateTopAppBar(
-                        title = topBarTitle,
-                        subtitle = topBarSubtitle,
-                        showBackButton = isSecondaryRoute,
-                        showSettingsAction = !useNavigationRail && !isSecondaryRoute,
-                        showSearchAction = !isSecondaryRoute,
-                        onBackClick = { navController.popBackStack() },
-                        onSearchClick = { showSearch = true },
-                        onSettingsClick = {
-                            navController.navigate(AppRoute.Settings()) {
-                                launchSingleTop = true
+                    androidx.compose.foundation.layout.Column {
+                        UniMateTopAppBar(
+                            title = topBarTitle,
+                            subtitle = topBarSubtitle,
+                            showBackButton = isSecondaryRoute,
+                            showSettingsAction = !useNavigationRail && !isSecondaryRoute,
+                            showSearchAction = !isSecondaryRoute,
+                            onBackClick = { navController.popBackStack() },
+                            onSearchClick = { showSearch = true },
+                            onSettingsClick = {
+                                navController.navigate(AppRoute.Settings()) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            isFrosted = true,
+                            modifier = Modifier.hazeEffect(state = hazeState, style = barHazeStyle)
+                        )
+                        val available = (updateState as? ApkUpdateState.UpdateAvailable)?.update
+                        if (available != null && !isSettingsRoute && dismissedUpdateVersion != available.versionName) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("app_update_banner")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.settings_updates_banner_text,
+                                            PersianDigits.format(available.versionName, shellState.language)
+                                        ),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(
+                                        onClick = {
+                                            navController.navigate(AppRoute.Settings()) {
+                                                launchSingleTop = true
+                                            }
+                                        }
+                                    ) {
+                                        Text(stringResource(R.string.settings_updates_banner_action))
+                                    }
+                                    TextButton(
+                                        onClick = { dismissedUpdateVersion = available.versionName }
+                                    ) {
+                                        Text(stringResource(R.string.action_close))
+                                    }
+                                }
                             }
-                        },
-                        isFrosted = true,
-                        modifier = Modifier.hazeEffect(state = hazeState, style = barHazeStyle)
-                    )
+                        }
+                    }
                 },
                 bottomBar = {
                     if (!useNavigationRail && !isSecondaryRoute) {
@@ -238,7 +321,7 @@ fun UniMateNavHost(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .navigationBarsPadding()
-                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                                .padding(horizontal = 10.dp, vertical = 10.dp)
                         ) {
                             Surface(
                                 shape = dockShape,
@@ -297,10 +380,26 @@ fun UniMateNavHost(
                                                             scaleY = iconScale
                                                         }
                                                     ) { isSel ->
-                                                        Icon(
-                                                            imageVector = if (isSel) destination.selectedIcon else destination.unselectedIcon,
-                                                            contentDescription = stringResource(destination.labelRes)
-                                                        )
+                                                        val navIconContent: @Composable () -> Unit = {
+                                                            Icon(
+                                                                imageVector = if (isSel) destination.selectedIcon else destination.unselectedIcon,
+                                                                contentDescription = stringResource(destination.labelRes)
+                                                            )
+                                                        }
+                                                        if (destination == TopLevelDestination.NEWS && newsUnreadCount > 0) {
+                                                            BadgedBox(
+                                                                badge = {
+                                                                    Badge {
+                                                                        val badgeText = if (newsUnreadCount > 99) "99+" else newsUnreadCount.toString()
+                                                                        Text(PersianDigits.format(badgeText, shellState.language))
+                                                                    }
+                                                                }
+                                                            ) {
+                                                                navIconContent()
+                                                            }
+                                                        } else {
+                                                            navIconContent()
+                                                        }
                                                     }
                                                 },
                                                 label = {
@@ -468,8 +567,13 @@ fun UniMateNavHost(
                             PhotoImportScreen(
                                 shellState = shellState,
                                 onOpenTimetable = { navigateTopLevel(AppRoute.Timetable) },
-                                onOpenCalendar = { navigateTopLevel(AppRoute.CalendarTasks) }
+                                onOpenCalendar = { navigateTopLevel(AppRoute.CalendarTasks) },
+                                pendingShare = pendingShare,
+                                onShareConsumed = onShareConsumed
                             )
+                        }
+                        composable<AppRoute.StudentNews> {
+                            StudentNewsScreen(shellState = shellState)
                         }
                         composable<AppRoute.Settings>(
                             enterTransition = secondaryEnter,
@@ -502,6 +606,7 @@ private fun NavDestination?.isRoute(route: AppRoute): Boolean {
         AppRoute.ScheduleBuilder -> hasRoute<AppRoute.ScheduleBuilder>()
         AppRoute.DegreeRoadmap -> hasRoute<AppRoute.DegreeRoadmap>()
         AppRoute.PhotoImport -> hasRoute<AppRoute.PhotoImport>()
+        AppRoute.StudentNews -> hasRoute<AppRoute.StudentNews>()
         is AppRoute.Settings -> hasRoute<AppRoute.Settings>()
     }
 }

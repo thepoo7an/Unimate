@@ -4,9 +4,17 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.thepoo7an.unimate.data.ai.CourseCatalogMatcher
 import com.thepoo7an.unimate.data.ai.ExtractedSchedulePayload
 import com.thepoo7an.unimate.data.ai.JalaliDateParser
+import com.thepoo7an.unimate.data.ai.ScheduleConflictDetector
+import com.thepoo7an.unimate.data.ai.ScheduleConflictReport
+import com.thepoo7an.unimate.data.ai.ScheduleExamEntry
 import com.thepoo7an.unimate.data.ai.SchedulePhotoParser
+import com.thepoo7an.unimate.data.ai.ScheduleSessionEntry
+import com.thepoo7an.unimate.data.ai.ScheduleTextParser
+import com.thepoo7an.unimate.data.catalog.MajorCatalogRepository
+import com.thepoo7an.unimate.data.preferences.DegreeRoadmapStore
 import com.thepoo7an.unimate.domain.model.AssessmentType
 import com.thepoo7an.unimate.domain.model.CourseStatus
 import com.thepoo7an.unimate.domain.model.CourseType
@@ -24,6 +32,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.UUID
@@ -40,7 +49,8 @@ data class ImportCourseDraft(
     val code: String = "",
     val units: Int = 3,
     val instructor: String = "",
-    val type: CourseType = CourseType.THEORY
+    val type: CourseType = CourseType.THEORY,
+    val matchedCatalog: Boolean = false
 )
 
 data class ImportSessionDraft(
@@ -93,6 +103,10 @@ data class PhotoImportUiState(
     val errorMessage: String? = null,
     val isTimeoutError: Boolean = false,
     val isEmptyResultError: Boolean = false,
+    val rawOcrText: String = "",
+    val matchedCatalogCount: Int = 0,
+    val hasCatalogLoaded: Boolean = false,
+    val conflictReport: ScheduleConflictReport = ScheduleConflictReport(),
     val resultSummary: ImportResultSummary? = null
 ) {
     val selectedCourseCount: Int get() = courses.count { it.selected }
@@ -105,6 +119,8 @@ data class PhotoImportUiState(
 @HiltViewModel
 class PhotoImportViewModel @Inject constructor(
     private val parser: SchedulePhotoParser,
+    private val majorCatalogRepository: MajorCatalogRepository,
+    private val degreeRoadmapStore: DegreeRoadmapStore,
     private val semesterRepository: SemesterRepository,
     private val courseRepository: CourseRepository,
     private val sessionRepository: ClassSessionRepository,
@@ -113,6 +129,23 @@ class PhotoImportViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(PhotoImportUiState())
     val uiState: StateFlow<PhotoImportUiState> = _uiState.asStateFlow()
+
+    private var lastConsumedShareNonce: Long = -1L
+
+    fun consumeSharedPayload(payload: SharedImportPayload) {
+        if (payload.isEmpty || payload.nonce == lastConsumedShareNonce) return
+        lastConsumedShareNonce = payload.nonce
+        if (payload.uris.isNotEmpty()) {
+            _uiState.update { current ->
+                PhotoImportUiState(
+                    phase = PhotoImportPhase.PICK,
+                    selectedImageUris = payload.uris.distinct().take(MAX_IMAGES)
+                )
+            }
+        } else if (!payload.sharedText.isNullOrBlank()) {
+            parsePastedText(payload.sharedText)
+        }
+    }
 
     fun addImages(uris: List<Uri>) {
         if (uris.isEmpty()) return
@@ -128,7 +161,21 @@ class PhotoImportViewModel @Inject constructor(
         }
     }
 
+    fun replaceImage(oldUri: Uri, newUri: Uri) {
+        deleteTempCropIfOwned(oldUri)
+        _uiState.update { current ->
+            current.copy(
+                selectedImageUris = current.selectedImageUris.map { if (it == oldUri) newUri else it },
+                errorMessage = null,
+                isTimeoutError = false,
+                isEmptyResultError = false,
+                phase = if (current.phase == PhotoImportPhase.ERROR) PhotoImportPhase.PICK else current.phase
+            )
+        }
+    }
+
     fun removeImage(uri: Uri) {
+        deleteTempCropIfOwned(uri)
         _uiState.update { current ->
             current.copy(
                 selectedImageUris = current.selectedImageUris.filterNot { it == uri },
@@ -155,8 +202,8 @@ class PhotoImportViewModel @Inject constructor(
                 )
             }
             try {
-                val payload = parser.parseImages(uris)
-                applyExtractedPayload(payload)
+                val scanResult = parser.parseImagesWithDetails(uris)
+                alignAndApplyPayload(scanResult.payload, scanResult.rawText)
             } catch (e: TimeoutCancellationException) {
                 Log.e(TAG, "Schedule photo scan timed out", e)
                 _uiState.update {
@@ -183,11 +230,49 @@ class PhotoImportViewModel @Inject constructor(
         }
     }
 
-    private fun applyExtractedPayload(payload: ExtractedSchedulePayload) {
+    fun parsePastedText(rawText: String) {
+        val cleaned = rawText.trim()
+        if (cleaned.isEmpty()) return
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    phase = PhotoImportPhase.SCANNING,
+                    errorMessage = null,
+                    isTimeoutError = false,
+                    isEmptyResultError = false
+                )
+            }
+            val payload = ScheduleTextParser.parse(cleaned)
+            alignAndApplyPayload(payload, cleaned)
+        }
+    }
+
+    private suspend fun alignAndApplyPayload(payload: ExtractedSchedulePayload, rawText: String) {
+        val selectedMajorId = runCatching { degreeRoadmapStore.selectedMajorId.first() }.getOrNull()
+        val catalogCourses = runCatching {
+            majorCatalogRepository.findById(selectedMajorId)?.courses.orEmpty()
+        }.getOrDefault(emptyList())
+        val aligned = CourseCatalogMatcher.alignPayload(payload, catalogCourses)
+        applyExtractedPayload(
+            payload = aligned.payload,
+            rawText = rawText,
+            matchedCatalogCount = aligned.matchedCourseCount,
+            matchedCourseIndices = aligned.matchedCourseIndices,
+            hasCatalogLoaded = catalogCourses.isNotEmpty()
+        )
+    }
+
+    private fun applyExtractedPayload(
+        payload: ExtractedSchedulePayload,
+        rawText: String,
+        matchedCatalogCount: Int,
+        matchedCourseIndices: Set<Int>,
+        hasCatalogLoaded: Boolean
+    ) {
         val courses = payload.courses
-            .mapNotNull { dto ->
+            .mapIndexedNotNull { index, dto ->
                 val cleanName = dto.name.trim()
-                if (cleanName.isBlank()) return@mapNotNull null
+                if (cleanName.isBlank()) return@mapIndexedNotNull null
                 ImportCourseDraft(
                     name = cleanName,
                     code = dto.code.trim(),
@@ -197,7 +282,8 @@ class PhotoImportViewModel @Inject constructor(
                         CourseType.PRACTICAL
                     } else {
                         CourseType.THEORY
-                    }
+                    },
+                    matchedCatalog = index in matchedCourseIndices
                 )
             }
             .distinctBy { normalizeKey(it.name) }
@@ -253,7 +339,11 @@ class PhotoImportViewModel @Inject constructor(
                     phase = PhotoImportPhase.ERROR,
                     isEmptyResultError = true,
                     isTimeoutError = false,
-                    errorMessage = null
+                    errorMessage = null,
+                    rawOcrText = rawText,
+                    matchedCatalogCount = 0,
+                    hasCatalogLoaded = hasCatalogLoaded,
+                    conflictReport = ScheduleConflictReport()
                 )
             }
             return
@@ -271,6 +361,7 @@ class PhotoImportViewModel @Inject constructor(
             }
         }
 
+        val conflicts = detectConflicts(sessions, exams)
         _uiState.update {
             it.copy(
                 phase = PhotoImportPhase.PREVIEW,
@@ -278,6 +369,10 @@ class PhotoImportViewModel @Inject constructor(
                 courses = synthesizedCourses,
                 sessions = sessions,
                 exams = exams,
+                rawOcrText = rawText,
+                matchedCatalogCount = matchedCatalogCount,
+                hasCatalogLoaded = hasCatalogLoaded,
+                conflictReport = conflicts,
                 errorMessage = null
             )
         }
@@ -293,16 +388,20 @@ class PhotoImportViewModel @Inject constructor(
 
     fun toggleSession(id: String) {
         _uiState.update { state ->
+            val updated = state.sessions.map { if (it.id == id) it.copy(selected = !it.selected) else it }
             state.copy(
-                sessions = state.sessions.map { if (it.id == id) it.copy(selected = !it.selected) else it }
+                sessions = updated,
+                conflictReport = detectConflicts(updated, state.exams)
             )
         }
     }
 
     fun toggleExam(id: String) {
         _uiState.update { state ->
+            val updated = state.exams.map { if (it.id == id) it.copy(selected = !it.selected) else it }
             state.copy(
-                exams = state.exams.map { if (it.id == id) it.copy(selected = !it.selected) else it }
+                exams = updated,
+                conflictReport = detectConflicts(state.sessions, updated)
             )
         }
     }
@@ -333,7 +432,12 @@ class PhotoImportViewModel @Inject constructor(
             } else {
                 state.exams
             }
-            state.copy(courses = updatedCourses, sessions = updatedSessions, exams = updatedExams)
+            state.copy(
+                courses = updatedCourses,
+                sessions = updatedSessions,
+                exams = updatedExams,
+                conflictReport = detectConflicts(updatedSessions, updatedExams)
+            )
         }
     }
 
@@ -341,19 +445,21 @@ class PhotoImportViewModel @Inject constructor(
         val parsedDate = JalaliDateParser.parseToEpochMillis(dateJalali = dateJalali)
         val parsedMinutes = parseHourMinute(startTimeText)
         _uiState.update { state ->
-            state.copy(
-                exams = state.exams.map { exam ->
-                    if (exam.id == id) {
-                        exam.copy(
-                            dateJalali = JalaliDateParser.normalizeDigits(dateJalali.trim()),
-                            parsedDateMillis = parsedDate ?: exam.parsedDateMillis,
-                            startMinutes = parsedMinutes ?: exam.startMinutes,
-                            location = location.trim()
-                        )
-                    } else {
-                        exam
-                    }
+            val updatedExams = state.exams.map { exam ->
+                if (exam.id == id) {
+                    exam.copy(
+                        dateJalali = JalaliDateParser.normalizeDigits(dateJalali.trim()),
+                        parsedDateMillis = parsedDate ?: exam.parsedDateMillis,
+                        startMinutes = parsedMinutes ?: exam.startMinutes,
+                        location = location.trim()
+                    )
+                } else {
+                    exam
                 }
+            }
+            state.copy(
+                exams = updatedExams,
+                conflictReport = detectConflicts(state.sessions, updatedExams)
             )
         }
     }
@@ -483,7 +589,48 @@ class PhotoImportViewModel @Inject constructor(
     }
 
     fun resetToPicker() {
+        _uiState.value.selectedImageUris.forEach(::deleteTempCropIfOwned)
         _uiState.value = PhotoImportUiState()
+    }
+
+    override fun onCleared() {
+        _uiState.value.selectedImageUris.forEach(::deleteTempCropIfOwned)
+        super.onCleared()
+    }
+
+    private fun detectConflicts(
+        sessions: List<ImportSessionDraft>,
+        exams: List<ImportExamDraft>
+    ): ScheduleConflictReport = ScheduleConflictDetector.detect(
+        sessions = sessions.filter { it.selected }.map {
+            ScheduleSessionEntry(
+                id = it.id,
+                courseName = it.courseName,
+                dayOfWeek = it.dayOfWeek,
+                startMinutes = it.startMinutes,
+                endMinutes = it.endMinutes,
+                weekType = it.weekType
+            )
+        },
+        exams = exams.filter { it.selected && it.parsedDateMillis != null }.map {
+            ScheduleExamEntry(
+                id = it.id,
+                courseName = it.courseName,
+                dateMillis = it.parsedDateMillis!!,
+                startMinutes = it.startMinutes
+            )
+        }
+    )
+
+    private fun deleteTempCropIfOwned(uri: Uri) {
+        if (uri.scheme != "file") return
+        val path = uri.path ?: return
+        runCatching {
+            val file = File(path)
+            if (file.parentFile?.name == "cropped_imports" && file.exists()) {
+                file.delete()
+            }
+        }
     }
 
     private fun parseHourMinute(raw: String): Int? {

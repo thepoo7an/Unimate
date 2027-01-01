@@ -93,8 +93,10 @@ class ClassNotificationReceiver : BroadcastReceiver() {
             .setContentIntent(openAppIntent(context, notificationId))
             .build()
 
-        runCatching {
+        try {
             NotificationManagerCompat.from(context).notify(notificationId, notification)
+        } catch (_: SecurityException) {
+            // Notification permission was revoked before posting.
         }
     }
 
@@ -118,8 +120,10 @@ class ClassNotificationReceiver : BroadcastReceiver() {
             .setContentIntent(openAppIntent(context, notificationId))
             .build()
 
-        runCatching {
+        try {
             NotificationManagerCompat.from(context).notify(notificationId, notification)
+        } catch (_: SecurityException) {
+            // Notification permission was revoked before posting.
         }
     }
 
@@ -171,8 +175,10 @@ class ClassNotificationReceiver : BroadcastReceiver() {
             .addAction(0, context.getString(R.string.attendance_absent), absentIntent)
             .build()
 
-        runCatching {
+        try {
             NotificationManagerCompat.from(context).notify(notificationId, notification)
+        } catch (_: SecurityException) {
+            // Notification permission was revoked before posting.
         }
     }
 

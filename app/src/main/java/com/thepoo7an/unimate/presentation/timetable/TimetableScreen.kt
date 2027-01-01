@@ -71,6 +71,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -95,6 +97,31 @@ fun TimetableScreen(
     var isGridView by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    val icsExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/calendar")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val icsContent = viewModel.exportIcsCalendar()
+                        ?: return@runCatching false
+                    val stream = context.contentResolver.openOutputStream(uri)
+                        ?: error("output stream unavailable")
+                    stream.use { out ->
+                        out.write(icsContent.toByteArray(Charsets.UTF_8))
+                    }
+                    true
+                }
+            }
+            val msgRes = when {
+                result.isFailure -> R.string.timetable_ics_error
+                result.getOrNull() == true -> R.string.timetable_ics_saved
+                else -> R.string.timetable_ics_empty
+            }
+            Toast.makeText(context, context.getString(msgRes), Toast.LENGTH_SHORT).show()
+        }
+    }
 
     if (showShareDialog) {
         ScheduleShareDialog(
@@ -316,6 +343,44 @@ fun TimetableScreen(
                                     modifier = Modifier.padding(start = 6.dp)
                                 )
                             }
+                        }
+
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = {
+                                if (state.allSemesterSessions.isEmpty()) {
+                                    coroutineScope.launch {
+                                        val hasData = withContext(Dispatchers.IO) {
+                                            viewModel.exportIcsCalendar() != null
+                                        }
+                                        if (hasData) {
+                                            icsExportLauncher.launch("unimate-schedule.ics")
+                                        } else {
+                                            Toast.makeText(
+                                                context,
+                                                context.getString(R.string.timetable_ics_empty),
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
+                                } else {
+                                    icsExportLauncher.launch("unimate-schedule.ics")
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .testTag("timetable_ics_export_button")
+                        ) {
+                            Icon(
+                                imageVector = UniMateIcons.Outlined.CalendarMonth,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.timetable_export_ics),
+                                maxLines = 1,
+                                modifier = Modifier.padding(start = 6.dp)
+                            )
                         }
                     }
                 }

@@ -6,7 +6,7 @@
 
 **A 100% offline-first native Android student organizer crafted for Iranian university students.**
 
-![Version](https://img.shields.io/badge/version-1.2.0-7CB8FF?style=flat-square&labelColor=0D1322)
+![Version](https://img.shields.io/badge/version-1.3.0-7CB8FF?style=flat-square&labelColor=0D1322)
 ![Platform](https://img.shields.io/badge/Android-8.0%2B%20(API%2026%2B)-34D399?style=flat-square&labelColor=0D1322)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.4-A5B4FC?style=flat-square&labelColor=0D1322)
 ![Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-7CB8FF?style=flat-square&labelColor=0D1322)
@@ -44,7 +44,10 @@ Most student planners are either cloud-locked, ad-heavy, or completely unaware o
 - **Courses, Absences & Degree Roadmap**: Track units, instructors, final grades, absence warnings before hitting limits, category targets (General/Basic/Core/Specialized), prerequisite rules, and a Next-Term Planner.
 - **GPA Calculator & Exam Survival Mode**: Term & cumulative GPA, "what-if" grade/drop simulator, customizable probation rules, minimum final-exam score calculator, topic checklists, and auto-generated daily cram schedules.
 - **Focus Timer (Pomodoro)**: Built-in focus timer with notification controls, session history, study streaks, and earned badges.
-- **Native System Integration**: Resizable home screen widget, offline QR schedule sharing (ZXing), boot-safe reminders, and optional automatic Do-Not-Disturb during class.
+- **Student News Hub**: Dedicated navigation tab with 5 curated/live sources (UniMate announcements, ISNA, SNN, Mehr, IRNA), unread badge counter, offline caching, search, and bookmarks.
+- **Calendar (.ics) & Wallpaper Export**: RFC 5545 `.ics` export for recurring classes (`EVERY`/`ODD`/`EVEN`) and exams (compatible with Google/Apple/Outlook Calendar) plus exportable timetable wallpaper PNGs.
+- **Native System Integration**: Two resizable home screen widgets (Next Class + Focus and dedicated **Exam Countdown Widget**), offline QR schedule sharing (ZXing), boot-safe reminders, and optional automatic Do-Not-Disturb during class.
+- **Optional In-App Updates**: GitHub Releases checker with smart device ABI selection and mandatory **SHA-256** verification before launching the Android package installer.
 - **Versioned Full JSON Backup**: Validated local export/restore covering semesters, courses, profile, personalized plan, degree roadmap, exam checklists, and focus sessions — plus backward compatibility and a 30-day backup reminder.
 - **Tactile Obsidian Glass Motion**: Gentle ambient Persian Girih backdrop drift, machined specular glass rims, spring press compression, animated progress ring launch, directional RTL/LTR tab transitions, and subtle haptic dock ticks.
 
@@ -52,7 +55,15 @@ Most student planners are either cloud-locked, ad-heavy, or completely unaware o
 
 ## Download
 
-Get the latest signed APK (and AAB) with checksums from the [Releases page](https://github.com/thepoo7an/Unimate/releases/latest). Current version: **1.2.0**.
+Get the latest signed multi-ABI APKs, universal APK, AAB, and `SHA256SUMS.txt` from the [Releases page](https://github.com/thepoo7an/Unimate/releases/latest). Current version: **1.3.0**.
+
+| Asset | Best for |
+| :--- | :--- |
+| `*-arm64-v8a-*.apk` | Modern 64-bit Android phones (recommended, smallest) |
+| `*-armeabi-v7a-*.apk` | Older 32-bit Android phones |
+| `*-x86_64-*.apk` / `*-x86-*.apk` | Emulators & x86 tablets |
+| `*-universal-*.apk` | Works on all Android devices if unsure |
+| `*.aab` | Store distribution |
 
 ## Privacy & Permissions
 
@@ -71,6 +82,7 @@ All core features stay local on your device. Only three permissions exist, and t
 - **Language & UI**: Kotlin 2.4, Jetpack Compose (Material 3), Haze glass effects, bundled `Vazirmatn` font
 - **Architecture**: MVVM + Repository + UseCases, Hilt DI, Coroutines & `StateFlow`
 - **Persistence**: Room 2.7 (`exportSchema = true`, soft delete) + Preferences DataStore
+- **Offline OCR**: Tesseract4Android 4.9 (bundled Persian LSTM model, multi-pass on-device processing; release APKs target `arm64-v8a`)
 - **Serialization & Offline QR**: `kotlinx.serialization`, ZXing Core
 - **Calendar**: Native `android.icu.util.PersianCalendar`
 - **Build & CI**: Gradle Kotlin DSL (`9.3.1`), AGP `9.1.1`, KSP, JUnit & Robolectric, GitHub Actions CI/Release with R8 size reporting

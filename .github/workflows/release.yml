@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   release-build:
-    name: Signed Release APK & AAB
+    name: Signed Release APKs (Multi-ABI + Universal) & AAB
     runs-on: ubuntu-latest
 
     steps:
@@ -34,53 +34,82 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
+          set -euo pipefail
           if [ -z "$KEYSTORE_BASE64" ]; then
             echo "Missing KEYSTORE_BASE64 secret"
             exit 1
           fi
           echo "$KEYSTORE_BASE64" | base64 --decode > "${{ runner.temp }}/unimate-release.jks"
 
-      - name: Run tests and build signed Release APK and AAB
+      - name: Run unit tests
+        run: ./gradlew test --stacktrace
+
+      - name: Build signed Release APKs (arm64-v8a, armeabi-v7a, x86, x86_64, universal)
         env:
           KEYSTORE_PATH: ${{ runner.temp }}/unimate-release.jks
           STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          ./gradlew test assembleRelease bundleRelease --stacktrace \
+          ./gradlew assembleRelease -Punimate.abiSplits=true --stacktrace \
             -Pandroid.injected.signing.store.file="${{ runner.temp }}/unimate-release.jks" \
             -Pandroid.injected.signing.store.password="${{ secrets.KEYSTORE_PASSWORD }}" \
             -Pandroid.injected.signing.key.alias="${{ secrets.KEY_ALIAS }}" \
             -Pandroid.injected.signing.key.password="${{ secrets.KEY_PASSWORD }}"
 
-      - name: Rename release outputs and generate SHA256SUMS.txt
+      - name: Stage split APKs and Universal APK
         run: |
-          apk_src=$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' | head -n 1)
-          aab_src=$(find app/build/outputs/bundle/release -maxdepth 1 -name '*.aab' | head -n 1)
-          if [ -z "$apk_src" ] || [ -z "$aab_src" ]; then
-            echo "Expected release APK or AAB not found"
+          set -euo pipefail
+          tag="${{ github.ref_name }}"
+          rm -rf release-assets
+          mkdir -p release-assets
+          for abi in arm64-v8a armeabi-v7a x86_64 x86 universal; do
+            src=$(find app/build/outputs/apk/release -maxdepth 1 -name "*-${abi}-*.apk" | head -n 1 || true)
+            if [ -n "$src" ]; then
+              cp "$src" "release-assets/UniMate-${tag}-${abi}.apk"
+            else
+              echo "Expected APK for ABI '${abi}' not found"
+              exit 1
+            fi
+          done
+          ls -lh release-assets
+
+      - name: Build signed Release AAB (Google Play)
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/unimate-release.jks
+          STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          ./gradlew bundleRelease --stacktrace \
+            -Pandroid.injected.signing.store.file="${{ runner.temp }}/unimate-release.jks" \
+            -Pandroid.injected.signing.store.password="${{ secrets.KEYSTORE_PASSWORD }}" \
+            -Pandroid.injected.signing.key.alias="${{ secrets.KEY_ALIAS }}" \
+            -Pandroid.injected.signing.key.password="${{ secrets.KEY_PASSWORD }}"
+
+      - name: Stage AAB and generate SHA256SUMS.txt
+        run: |
+          set -euo pipefail
+          tag="${{ github.ref_name }}"
+          aab_src=$(find app/build/outputs/bundle/release -maxdepth 1 -name '*.aab' | head -n 1 || true)
+          if [ -z "$aab_src" ]; then
+            echo "Expected release AAB not found"
             exit 1
           fi
-          apk_name="UniMate-${{ github.ref_name }}.apk"
-          aab_name="UniMate-${{ github.ref_name }}.aab"
-          mv "$apk_src" "app/build/outputs/apk/release/${apk_name}"
-          mv "$aab_src" "app/build/outputs/bundle/release/${aab_name}"
-          mkdir -p release-assets
-          cp "app/build/outputs/apk/release/${apk_name}" "release-assets/${apk_name}"
-          cp "app/build/outputs/bundle/release/${aab_name}" "release-assets/${aab_name}"
-          (cd release-assets && sha256sum "${apk_name}" "${aab_name}" > SHA256SUMS.txt)
+          cp "$aab_src" "release-assets/UniMate-${tag}.aab"
+          (cd release-assets && sha256sum UniMate-*.apk UniMate-*.aab > SHA256SUMS.txt)
+          cat release-assets/SHA256SUMS.txt
 
-      - name: Upload signed Release APK
+      - name: Upload signed Release APKs
         uses: actions/upload-artifact@v4
         with:
-          name: unimate-release-apk
-          path: app/build/outputs/apk/release/*.apk
+          name: unimate-release-apks
+          path: release-assets/UniMate-*.apk
           if-no-files-found: error
 
       - name: Upload signed Release AAB
         uses: actions/upload-artifact@v4
         with:
           name: unimate-release-aab
-          path: app/build/outputs/bundle/release/*.aab
+          path: release-assets/UniMate-*.aab
           if-no-files-found: error
 
       - name: Upload SHA256SUMS.txt
@@ -95,9 +124,20 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
+          body: |
+            ## دانلود بر اساس معماری گوشی (Download Guide)
+            اپلیکیشن **UniMate** به‌صورت خودکار نسخه مناسب دستگاه شما را انتخاب می‌کند. برای دانلود دستی:
+            - **`arm64-v8a`**: اغلب گوشی‌های جدید اندروید (کوچک‌ترین حجم و بیشترین سرعت)
+            - **`armeabi-v7a`**: گوشی‌های قدیمی‌تر ۳۲ بیتی
+            - **`x86_64`**: شبیه‌سازها و کروم‌بوک‌های ۶۴ بیتی
+            - **`x86`**: شبیه‌سازها و تبلت‌های قدیمی ۳۲ بیتی
+            - **`universal`**: سازگار با تمام دستگاه‌های اندروید
+            - **`.aab`**: بسته انتشار برای Google Play
+
+            تمام فایل‌ها با `SHA256SUMS.txt` قابل راستی‌آزمایی هستند.
           files: |
-            release-assets/UniMate-${{ github.ref_name }}.apk
-            release-assets/UniMate-${{ github.ref_name }}.aab
+            release-assets/UniMate-*.apk
+            release-assets/UniMate-*.aab
             release-assets/SHA256SUMS.txt
 
       - name: Clean up temporary keystore

@@ -7,6 +7,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.thepoo7an.unimate.R
 import kotlinx.serialization.Serializable
+import com.thepoo7an.unimate.presentation.news.NewsNavIcons
 import com.thepoo7an.unimate.presentation.theme.UniMateIcons
 
 sealed interface AppRoute {
@@ -36,6 +37,9 @@ sealed interface AppRoute {
 
     @Serializable
     data object PhotoImport : AppRoute
+
+    @Serializable
+    data object StudentNews : AppRoute
 }
 
 enum class TopLevelDestination(
@@ -80,6 +84,13 @@ enum class TopLevelDestination(
         selectedIcon = UniMateIcons.Filled.CalendarMonth,
         unselectedIcon = UniMateIcons.Outlined.CalendarMonth,
         testTag = "nav_item_calendar_tasks"
+    ),
+    NEWS(
+        route = AppRoute.StudentNews,
+        labelRes = R.string.nav_news,
+        selectedIcon = NewsNavIcons.Filled,
+        unselectedIcon = NewsNavIcons.Outlined,
+        testTag = "nav_item_news"
     ),
     SETTINGS(
         route = AppRoute.Settings(),

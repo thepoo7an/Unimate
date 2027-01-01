@@ -12,16 +12,25 @@ import com.thepoo7an.unimate.domain.repository.BackupRepository
 import com.thepoo7an.unimate.domain.repository.CrashReportRepository
 import com.thepoo7an.unimate.domain.repository.SettingsRepository
 import com.thepoo7an.unimate.domain.notification.ClassScheduleSync
+import com.thepoo7an.unimate.R
+import com.thepoo7an.unimate.data.update.ApkUpdateState
+import com.thepoo7an.unimate.data.update.AppUpdatePrefs
+import com.thepoo7an.unimate.data.update.AppUpdateGateway
+import com.thepoo7an.unimate.data.update.AvailableUpdate
+import com.thepoo7an.unimate.data.update.InstallLaunchResult
 import com.thepoo7an.unimate.domain.usecase.GradingRuleValidationError
 import com.thepoo7an.unimate.domain.usecase.GradingRuleValidationResult
 import com.thepoo7an.unimate.domain.usecase.ValidateGradingRulesUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.File
 import javax.inject.Inject
 
 enum class RulesFeedbackType {
@@ -74,8 +83,16 @@ class SettingsViewModel @Inject constructor(
     private val validateGradingRules: ValidateGradingRulesUseCase,
     private val backupRepository: BackupRepository,
     private val crashReportRepository: CrashReportRepository,
-    private val classScheduleSync: ClassScheduleSync
+    private val classScheduleSync: ClassScheduleSync,
+    private val appUpdateRepository: AppUpdateGateway
 ) : ViewModel() {
+
+    val updateState: StateFlow<ApkUpdateState> = appUpdateRepository.state
+    val updatePrefs: StateFlow<AppUpdatePrefs> = appUpdateRepository.prefs
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppUpdatePrefs())
+
+    private val _installNoticeRes = MutableStateFlow<Int?>(null)
+    val installNoticeRes: StateFlow<Int?> = _installNoticeRes.asStateFlow()
 
     private val _rulesState = MutableStateFlow(SettingsRulesUiState())
     val rulesState: StateFlow<SettingsRulesUiState> = _rulesState.asStateFlow()
@@ -320,6 +337,49 @@ class SettingsViewModel @Inject constructor(
     fun clearCrashReports() {
         crashReportRepository.clearCrashReports()
         refreshCrashReports()
+    }
+
+    fun setOnlineUpdatesEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            _installNoticeRes.value = null
+            appUpdateRepository.setOnlineUpdatesEnabled(enabled)
+        }
+    }
+
+    fun checkForUpdates() {
+        viewModelScope.launch {
+            _installNoticeRes.value = null
+            appUpdateRepository.checkForUpdatesAndSync(manual = true)
+        }
+    }
+
+    fun downloadUpdate(update: AvailableUpdate) {
+        viewModelScope.launch {
+            _installNoticeRes.value = null
+            appUpdateRepository.downloadAndVerifyUpdate(update)
+        }
+    }
+
+    fun installUpdate(apkFile: File) {
+        _installNoticeRes.value = when (appUpdateRepository.launchInstaller(apkFile)) {
+            InstallLaunchResult.Launched -> null
+            InstallLaunchResult.NeedsUnknownSourcesPermission -> R.string.settings_updates_allow_install_hint
+            InstallLaunchResult.FileMissing, InstallLaunchResult.Failed -> R.string.settings_updates_install_failed
+        }
+    }
+
+    fun openReleasesPage(url: String?) {
+        if (url.isNullOrBlank()) {
+            appUpdateRepository.openReleasesPage()
+        } else {
+            appUpdateRepository.openReleasesPage(url)
+        }
+    }
+
+    fun dismissAnnouncement(id: String) {
+        viewModelScope.launch {
+            appUpdateRepository.dismissAnnouncement(id)
+        }
     }
 
     private fun applyRulesToInputs(

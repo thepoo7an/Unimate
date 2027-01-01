@@ -13,6 +13,11 @@ data class ExtractedSchedulePayload(
     val exams: List<ExtractedExamDto> = emptyList()
 )
 
+data class ScheduleScanResult(
+    val payload: ExtractedSchedulePayload,
+    val rawText: String
+)
+
 @Serializable
 data class ExtractedCourseDto(
     val name: String,

@@ -10,6 +10,8 @@ import com.thepoo7an.unimate.domain.model.Course
 import com.thepoo7an.unimate.domain.model.CourseStatus
 import com.thepoo7an.unimate.domain.model.Semester
 import com.thepoo7an.unimate.domain.model.WeekType
+import com.thepoo7an.unimate.data.export.IcsCalendarExporter
+import com.thepoo7an.unimate.domain.repository.AssessmentRepository
 import com.thepoo7an.unimate.domain.repository.ClassSessionRepository
 import com.thepoo7an.unimate.domain.repository.CourseRepository
 import com.thepoo7an.unimate.domain.repository.SemesterRepository
@@ -21,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -73,6 +76,7 @@ class TimetableViewModel @Inject constructor(
     private val semesterRepository: SemesterRepository,
     private val courseRepository: CourseRepository,
     private val classSessionRepository: ClassSessionRepository,
+    private val assessmentRepository: AssessmentRepository,
     private val detectClassConflict: DetectClassConflictUseCase,
     private val classScheduleSync: ClassScheduleSync
 ) : ViewModel() {
@@ -198,5 +202,28 @@ class TimetableViewModel @Inject constructor(
             classScheduleSync.rescheduleAll()
             classScheduleSync.refreshWidget()
         }
+    }
+
+    suspend fun exportIcsCalendar(): String? {
+        val semester = semesterRepository.observeActiveSemester().first()
+        val courses = if (semester != null) {
+            courseRepository.observeCoursesBySemester(semester.id).first()
+                .filter { it.deletedAt == null && it.status != CourseStatus.DROPPED }
+        } else {
+            emptyList()
+        }
+        val activeCourseIds = courses.map { it.id }.toSet()
+        val sessions = classSessionRepository.observeAllSessions().first()
+            .filter { it.deletedAt == null && it.courseId in activeCourseIds }
+        val assessments = assessmentRepository.observeAllAssessments().first()
+            .filter { it.deletedAt == null && it.courseId in activeCourseIds }
+
+        if (sessions.isEmpty() && assessments.isEmpty()) return null
+        return IcsCalendarExporter.buildCalendar(
+            semester = semester,
+            courses = courses,
+            sessions = sessions,
+            assessments = assessments
+        )
     }
 }

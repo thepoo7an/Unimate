@@ -116,8 +116,10 @@ class FocusTimerNotificationHelper @Inject constructor(
                 .setShowWhen(false)
         }
 
-        runCatching {
+        try {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ONGOING_ID, builder.build())
+        } catch (_: SecurityException) {
+            // Notification permission was revoked before posting.
         }
     }
 
@@ -156,8 +158,10 @@ class FocusTimerNotificationHelper @Inject constructor(
             .setContentIntent(contentIntent)
             .build()
 
-        runCatching {
+        try {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ALERT_ID, notification)
+        } catch (_: SecurityException) {
+            // Notification permission was revoked before posting.
         }
     }
 

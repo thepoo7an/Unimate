@@ -1,11 +1,15 @@
 package com.thepoo7an.unimate.presentation.importer
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -29,11 +33,16 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -69,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.thepoo7an.unimate.R
+import com.thepoo7an.unimate.data.ai.SchedulePhotoParser
 import com.thepoo7an.unimate.domain.model.AssessmentType
 import com.thepoo7an.unimate.domain.model.WeekType
 import com.thepoo7an.unimate.presentation.components.LocalScaffoldContentPadding
@@ -88,6 +98,8 @@ fun PhotoImportScreen(
     onOpenTimetable: () -> Unit,
     onOpenCalendar: () -> Unit,
     modifier: Modifier = Modifier,
+    pendingShare: SharedImportPayload? = null,
+    onShareConsumed: () -> Unit = {},
     viewModel: PhotoImportViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -96,11 +108,37 @@ fun PhotoImportScreen(
 
     var editingCourse by remember { mutableStateOf<ImportCourseDraft?>(null) }
     var editingExam by remember { mutableStateOf<ImportExamDraft?>(null) }
+    var croppingUri by remember { mutableStateOf<Uri?>(null) }
+    var showPasteDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(pendingShare?.nonce) {
+        if (pendingShare != null && !pendingShare.isEmpty) {
+            viewModel.consumeSharedPayload(pendingShare)
+            onShareConsumed()
+        }
+    }
 
     val multiPhotoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickMultipleVisualMedia(maxItems = 3)
     ) { uris ->
         viewModel.addImages(uris)
+    }
+
+    val pdfPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        viewModel.addImages(uris)
+    }
+
+    croppingUri?.let { targetUri ->
+        ImageCropRotateDialog(
+            sourceUri = targetUri,
+            onDismiss = { croppingUri = null },
+            onApply = { croppedUri ->
+                viewModel.replaceImage(targetUri, croppedUri)
+                croppingUri = null
+            }
+        )
     }
 
     editingCourse?.let { draft ->
@@ -121,6 +159,16 @@ fun PhotoImportScreen(
             onSave = { dateJalali, startTime, location ->
                 viewModel.updateExam(draft.id, dateJalali, startTime, location)
                 editingExam = null
+            }
+        )
+    }
+
+    if (showPasteDialog) {
+        PasteScheduleTextDialog(
+            onDismiss = { showPasteDialog = false },
+            onExtract = { text ->
+                showPasteDialog = false
+                viewModel.parsePastedText(text)
             }
         )
     }
@@ -223,6 +271,14 @@ fun PhotoImportScreen(
                                 }
                             }
                         }
+                        if (state.rawOcrText.isNotBlank()) {
+                            item(key = "error_raw_ocr") {
+                                RawOcrTextCard(
+                                    rawText = state.rawOcrText,
+                                    initiallyExpanded = false
+                                )
+                            }
+                        }
                     }
 
                     item(key = "picker_card") {
@@ -265,35 +321,60 @@ fun PhotoImportScreen(
                                         items(state.selectedImageUris, key = { it.toString() }) { uri ->
                                             PickedImageThumbnail(
                                                 uri = uri,
+                                                language = shellState.language,
+                                                onCrop = { croppingUri = uri },
                                                 onRemove = { viewModel.removeImage(uri) }
                                             )
                                         }
                                     }
                                 }
 
-                                OutlinedButton(
-                                    onClick = {
-                                        multiPhotoPicker.launch(
-                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                        )
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .testTag("photo_import_pick_button")
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = UniMateIcons.Outlined.Image,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        text = if (state.selectedImageUris.isEmpty()) {
-                                            stringResource(R.string.photo_import_pick_button)
-                                        } else {
-                                            stringResource(R.string.photo_import_pick_more)
-                                        }
-                                    )
+                                    OutlinedButton(
+                                        onClick = {
+                                            multiPhotoPicker.launch(
+                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                            )
+                                        },
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag("photo_import_pick_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = UniMateIcons.Outlined.Image,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = if (state.selectedImageUris.isEmpty()) {
+                                                stringResource(R.string.photo_import_pick_button)
+                                            } else {
+                                                stringResource(R.string.photo_import_pick_more)
+                                            },
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    FilledTonalButton(
+                                        onClick = { pdfPicker.launch(arrayOf("application/pdf")) },
+                                        modifier = Modifier
+                                            .testTag("photo_import_pick_pdf_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = UniMateIcons.Outlined.Description,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = stringResource(R.string.photo_import_pick_pdf_button),
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
 
                                 Button(
@@ -310,6 +391,15 @@ fun PhotoImportScreen(
                                     )
                                     Spacer(Modifier.width(8.dp))
                                     Text(stringResource(R.string.photo_import_scan_button))
+                                }
+
+                                TextButton(
+                                    onClick = { showPasteDialog = true },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .testTag("photo_import_paste_button")
+                                ) {
+                                    Text(stringResource(R.string.photo_import_paste_button))
                                 }
                             }
                         }
@@ -374,6 +464,16 @@ fun PhotoImportScreen(
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
+                                if (state.matchedCatalogCount > 0) {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.photo_import_catalog_matched_hint,
+                                            PersianDigits.formatNumber(state.matchedCatalogCount, shellState.language)
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.tertiary
+                                    )
+                                }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Button(
                                         onClick = { viewModel.importToSchedule(defaultSemesterTitle) },
@@ -392,6 +492,25 @@ fun PhotoImportScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+
+                    if (state.conflictReport.hasConflicts) {
+                        item(key = "conflict_banner") {
+                            ConflictWarningBanner(
+                                report = state.conflictReport,
+                                language = shellState.language,
+                                calendarType = shellState.calendarType
+                            )
+                        }
+                    }
+
+                    if (state.rawOcrText.isNotBlank()) {
+                        item(key = "preview_raw_ocr") {
+                            RawOcrTextCard(
+                                rawText = state.rawOcrText,
+                                initiallyExpanded = false
+                            )
                         }
                     }
 
@@ -414,14 +533,26 @@ fun PhotoImportScreen(
                                         checked = course.selected,
                                         onCheckedChange = { viewModel.toggleCourse(course.id) }
                                     )
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = course.name,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = course.name,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false)
+                                            )
+                                            if (state.hasCatalogLoaded) {
+                                                CourseCatalogStatusBadge(matched = course.matchedCatalog)
+                                            }
+                                        }
                                         val meta = buildList {
                                             add(
                                                 stringResource(
@@ -457,8 +588,13 @@ fun PhotoImportScreen(
                             PreviewSectionHeader(stringResource(R.string.photo_import_section_sessions))
                         }
                         items(state.sessions, key = { "s_${it.id}" }) { session ->
+                            val hasConflict = session.id in state.conflictReport.conflictingSessionIds
                             ObsidianGlassCard(
-                                accentBorder = if (session.selected) MaterialTheme.colorScheme.secondary else null,
+                                accentBorder = when {
+                                    hasConflict -> MaterialTheme.colorScheme.error
+                                    session.selected -> MaterialTheme.colorScheme.secondary
+                                    else -> null
+                                },
                                 modifier = Modifier
                                     .widthIn(max = 680.dp)
                                     .fillMaxWidth()
@@ -472,13 +608,27 @@ fun PhotoImportScreen(
                                         onCheckedChange = { viewModel.toggleSession(session.id) }
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = session.courseName,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = session.courseName,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false)
+                                            )
+                                            if (hasConflict) {
+                                                Icon(
+                                                    imageVector = UniMateIcons.Outlined.WarningAmber,
+                                                    contentDescription = stringResource(R.string.photo_import_conflict_badge),
+                                                    tint = MaterialTheme.colorScheme.error,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
                                         val dayName = JalaliDateFormatter.dayOfWeekName(session.dayOfWeek, shellState.language)
                                         val timeRange = "${JalaliDateFormatter.formatTimeOfDay(session.startMinutes, shellState.language)}–${JalaliDateFormatter.formatTimeOfDay(session.endMinutes, shellState.language)}"
                                         val weekLabel = when (session.weekType) {
@@ -494,7 +644,7 @@ fun PhotoImportScreen(
                                         Text(
                                             text = meta,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = if (hasConflict) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -510,8 +660,13 @@ fun PhotoImportScreen(
                         }
                         items(state.exams, key = { "e_${it.id}" }) { exam ->
                             val hasValidDate = exam.parsedDateMillis != null
+                            val hasConflict = exam.id in state.conflictReport.conflictingExamIds
                             ObsidianGlassCard(
-                                accentBorder = if (!hasValidDate) MaterialTheme.colorScheme.error else if (exam.selected) MaterialTheme.colorScheme.tertiary else null,
+                                accentBorder = when {
+                                    !hasValidDate || hasConflict -> MaterialTheme.colorScheme.error
+                                    exam.selected -> MaterialTheme.colorScheme.tertiary
+                                    else -> null
+                                },
                                 modifier = Modifier
                                     .widthIn(max = 680.dp)
                                     .fillMaxWidth()
@@ -533,13 +688,27 @@ fun PhotoImportScreen(
                                             AssessmentType.PROJECT -> R.string.photo_import_exam_type_project
                                             AssessmentType.OTHER -> R.string.photo_import_exam_type_other
                                         }
-                                        Text(
-                                            text = "${exam.courseName} (${stringResource(typeRes)})",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = "${exam.courseName} (${stringResource(typeRes)})",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false)
+                                            )
+                                            if (hasConflict) {
+                                                Icon(
+                                                    imageVector = UniMateIcons.Outlined.WarningAmber,
+                                                    contentDescription = stringResource(R.string.photo_import_conflict_badge),
+                                                    tint = MaterialTheme.colorScheme.error,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
                                         val dateLabel = if (exam.parsedDateMillis != null) {
                                             "${JalaliDateFormatter.formatDate(exam.parsedDateMillis, shellState.language, shellState.calendarType)} • ${JalaliDateFormatter.formatTimeOfDay(exam.startMinutes, shellState.language)}"
                                         } else {
@@ -554,7 +723,7 @@ fun PhotoImportScreen(
                                         Text(
                                             text = if (extra.isNotBlank()) "$dateLabel • $extra" else dateLabel,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = if (hasValidDate) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                                            color = if (hasValidDate && !hasConflict) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -660,25 +829,38 @@ private fun PreviewSectionHeader(title: String) {
 @Composable
 private fun PickedImageThumbnail(
     uri: Uri,
+    language: com.thepoo7an.unimate.domain.model.AppLanguage,
+    onCrop: () -> Unit,
     onRemove: () -> Unit
 ) {
     val context = LocalContext.current
     var bitmap by remember(uri) { mutableStateOf<ImageBitmap?>(null) }
+    var isPdf by remember(uri) { mutableStateOf(false) }
+    var pdfPageCount by remember(uri) { mutableStateOf(0) }
 
     LaunchedEffect(uri) {
-        bitmap = withContext(Dispatchers.IO) {
-            runCatching {
-                val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
-                context.contentResolver.openInputStream(uri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream, null, opts)?.asImageBitmap()
-                }
-            }.getOrNull()
+        val loaded = withContext(Dispatchers.IO) {
+            if (SchedulePhotoParser.isPdfUri(context, uri)) {
+                val rendered = SchedulePhotoParser.renderPdfPreviewThumbnail(context, uri)
+                Triple(true, rendered?.second ?: 0, rendered?.first?.asImageBitmap())
+            } else {
+                val decoded = runCatching {
+                    val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
+                    context.contentResolver.openInputStream(uri)?.use { stream ->
+                        BitmapFactory.decodeStream(stream, null, opts)?.asImageBitmap()
+                    }
+                }.getOrNull()
+                Triple(false, 0, decoded)
+            }
         }
+        isPdf = loaded.first
+        pdfPageCount = loaded.second
+        bitmap = loaded.third
     }
 
     Box(
         modifier = Modifier
-            .size(104.dp)
+            .size(112.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
     ) {
@@ -694,7 +876,7 @@ private fun PickedImageThumbnail(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = UniMateIcons.Outlined.Image,
+                imageVector = if (isPdf) UniMateIcons.Outlined.Description else UniMateIcons.Outlined.Image,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -716,6 +898,48 @@ private fun PickedImageThumbnail(
                     .padding(4.dp)
                     .size(16.dp)
             )
+        }
+
+        if (isPdf) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.92f),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(6.dp)
+            ) {
+                Text(
+                    text = if (pdfPageCount > 1) {
+                        "PDF • ${PersianDigits.formatNumber(pdfPageCount, language)}"
+                    } else {
+                        "PDF"
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onTertiary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                )
+            }
+        } else {
+            Surface(
+                onClick = onCrop,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .minimumInteractiveComponentSize()
+                    .padding(4.dp)
+                    .testTag("photo_import_crop_button")
+            ) {
+                Icon(
+                    imageVector = UniMateIcons.Outlined.Tune,
+                    contentDescription = stringResource(R.string.photo_import_crop_title),
+                    modifier = Modifier
+                        .padding(5.dp)
+                        .size(16.dp)
+                )
+            }
         }
     }
 }
@@ -819,3 +1043,135 @@ private fun EditExamDraftDialog(
         }
     )
 }
+
+@Composable
+private fun PasteScheduleTextDialog(
+    onDismiss: () -> Unit,
+    onExtract: (String) -> Unit
+) {
+    var text by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.photo_import_paste_dialog_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = stringResource(R.string.photo_import_paste_dialog_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text(stringResource(R.string.photo_import_paste_field_label)) },
+                    minLines = 5,
+                    maxLines = 9,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("photo_import_paste_input")
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onExtract(text) },
+                enabled = text.isNotBlank(),
+                modifier = Modifier.testTag("photo_import_paste_confirm")
+            ) {
+                Text(stringResource(R.string.photo_import_paste_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        }
+    )
+}
+
+@Composable
+private fun RawOcrTextCard(
+    rawText: String,
+    initiallyExpanded: Boolean
+) {
+    val context = LocalContext.current
+    var expanded by remember(rawText) { mutableStateOf(initiallyExpanded) }
+    val copiedMsg = stringResource(R.string.photo_import_raw_ocr_copied)
+
+    ObsidianGlassCard(
+        modifier = Modifier
+            .widthIn(max = 680.dp)
+            .fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Surface(
+                onClick = { expanded = !expanded },
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("photo_import_raw_ocr_toggle")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(R.string.photo_import_raw_ocr_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Icon(
+                        imageVector = if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                        contentDescription = stringResource(R.string.photo_import_raw_ocr_title),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            AnimatedVisibility(visible = expanded) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(160.dp)
+                    ) {
+                        SelectionContainer {
+                            Text(
+                                text = rawText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(10.dp)
+                            )
+                        }
+                    }
+                    TextButton(
+                        onClick = {
+                            val clipboard = context.getSystemService(ClipboardManager::class.java)
+                            clipboard?.setPrimaryClip(ClipData.newPlainText("UniMate OCR", rawText))
+                            Toast.makeText(context, copiedMsg, Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier
+                            .align(Alignment.End)
+                            .testTag("photo_import_raw_ocr_copy")
+                    ) {
+                        Text(stringResource(R.string.photo_import_raw_ocr_copy))
+                    }
+                }
+            }
+        }
+    }
+}
+

@@ -81,4 +81,16 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindCrashReportRepository(impl: CrashReportRepositoryImpl): CrashReportRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAppUpdateGateway(
+        impl: com.thepoo7an.unimate.data.update.AppUpdateRepository
+    ): com.thepoo7an.unimate.data.update.AppUpdateGateway
+
+    @Binds
+    @Singleton
+    abstract fun bindStudentNewsGateway(
+        impl: com.thepoo7an.unimate.data.news.StudentNewsRepository
+    ): com.thepoo7an.unimate.data.news.StudentNewsGateway
 }

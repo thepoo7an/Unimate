@@ -823,6 +823,66 @@ fun DashboardScreen(
             }
         }
 
+        // Student News & Announcements Banner
+        item(key = "student_news_banner") {
+            ObsidianGlassCard(
+                onClick = { onNavigate(AppRoute.StudentNews) },
+                accentBorder = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxWidth()
+                    .staggeredEntrance(3)
+                    .testTag("dashboard_student_news_banner")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    TintedIconBadge(
+                        icon = UniMateIcons.Outlined.School,
+                        tint = MaterialTheme.colorScheme.primary,
+                        badgeSize = 40,
+                        iconSize = 20
+                    )
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.dashboard_student_news_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = stringResource(R.string.dashboard_student_news_desc),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Surface(
+                        shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = stringResource(R.string.dashboard_student_news_cta),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
+
         // 1b. Power Tools Row: #3 Final Calc, #4 Exam Mode, #5 Next Term Planner
         item(key = "power_tools_row") {
             Row(

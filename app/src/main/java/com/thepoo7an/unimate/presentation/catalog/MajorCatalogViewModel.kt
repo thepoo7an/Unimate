@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Locale
 import javax.inject.Inject
 
 sealed interface CatalogFeedback {
@@ -136,7 +137,7 @@ class MajorCatalogViewModel @Inject constructor(
                     majors = loaded,
                     activeMajorId = savedId,
                     wizardCurrentTerm = (savedTerm ?: 5).coerceIn(2, 8),
-                    wizardPriorGpaInput = savedGpa?.let { g -> String.format("%.2f", g) }.orEmpty(),
+                    wizardPriorGpaInput = savedGpa?.let { g -> String.format(Locale.US, "%.2f", g) }.orEmpty(),
                     isPickingMajor = savedId == null,
                     hasInitializedSelection = true
                 )

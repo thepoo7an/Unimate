@@ -2,6 +2,9 @@ package com.thepoo7an.unimate.presentation.navigation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.thepoo7an.unimate.data.news.StudentNewsGateway
+import com.thepoo7an.unimate.data.update.ApkUpdateState
+import com.thepoo7an.unimate.data.update.AppUpdateGateway
 import com.thepoo7an.unimate.domain.model.AppLanguage
 import com.thepoo7an.unimate.domain.model.CalendarType
 import com.thepoo7an.unimate.domain.model.ThemeMode
@@ -19,8 +22,27 @@ import javax.inject.Inject
 @HiltViewModel
 class AppShellViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
-    private val dateFormatter: DateFormatter
+    private val dateFormatter: DateFormatter,
+    private val appUpdateRepository: AppUpdateGateway,
+    private val studentNewsGateway: StudentNewsGateway
 ) : ViewModel() {
+
+    val updateState: StateFlow<ApkUpdateState> = appUpdateRepository.state
+    val newsUnreadCount: StateFlow<Int> = studentNewsGateway.unreadCount
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = 0
+        )
+
+    init {
+        viewModelScope.launch {
+            runCatching { appUpdateRepository.checkSilentlyIfDue() }
+        }
+        viewModelScope.launch {
+            runCatching { studentNewsGateway.refreshIfStale() }
+        }
+    }
 
     private val referenceUtcMillis: Long = System.currentTimeMillis()
 
